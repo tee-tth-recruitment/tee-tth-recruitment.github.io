@@ -1356,13 +1356,32 @@ function applyRow(a) {
   }
 }
 function after(a) { drawApplicant(a); applyRow(a); if (S.page === 'applicants') drawList(); reload(); }
-function doApprove(btn, k) { busy(btn, callServer('apiApprove', [k])).then(function (a) { toast('অনুমোদিত — রোল ' + N(a.roll) + (a._sms ? ', SMS গেছে' : ', SMS যায়নি')); after(a); }); }
+function doApprove(btn, k, force) {
+  busy(btn, callServer('apiApprove', [k, !!force])).then(function (a) {
+    if (a && a.needConfirm === 'dup') return dupAsk(a.dups, 'তবুও অনুমোদন দিন').then(function (ok) { if (ok) { drWait('অনুমোদন দিচ্ছি…'); doApprove(null, k, true); } else openApplicant(k); });
+    toast('অনুমোদিত — রোল ' + N(a.roll) + (a._sms ? ', SMS গেছে' : ', SMS যায়নি')); after(a);
+  }, function () { if (force) openApplicant(k); });
+}
+// নিশ্চিত করার জানালা প্রার্থীর জানালার জায়গা নেয় — উত্তরের পর আবার প্রার্থীর জানালা
+function drWait(t) { modal('<div class="dr" id="dr"><div class="loading"><span class="spin"></span> ' + esc(t) + '</div></div>', ''); }
+// একই মোবাইলে আরও আবেদন — অফিস দেখে নিজে সিদ্ধান্ত নেবে
+function dupAsk(dups, okText) {
+  var rows = (dups || []).map(function (d) {
+    return '<li style="margin:4px 0"><b>' + (d.roll ? 'রোল ' + N(d.roll) : 'রোল নেই') + '</b> · ' + esc(d.nameBn || '') + ' · ' + esc(d.cls || '') + ' — ' + esc(d.subject || '') + ' <span class="chip ' + ((ST[d.status] || [])[1] || '') + '">' + esc((ST[d.status] || [d.status])[0]) + '</span></li>';
+  }).join('');
+  return confirmBox('একই মোবাইলে আরও আবেদন আছে', 'এই মোবাইল নম্বর দিয়ে আরও ' + N((dups || []).length) + 'টা চালু আবেদন আছে:<ul style="margin:8px 0 8px 18px;padding:0">' + rows + '</ul>যাচাই করে দেখেছেন এগুলো আলাদা মানুষের (যেমন একই ফোন থেকে দুজন), বা একজনই একাধিক বিষয়ে — তাহলে অনুমোদন দিতে পারেন। নইলে অতিরিক্তগুলো বাতিল করুন।', okText);
+}
 function doResend(btn, k) { busy(btn, callServer('apiResendSms', [k])).then(function () { toast('SMS গেছে'); callServer('apiApplicant', [k]).then(after); }); }
 function doResendMail(btn, k) { busy(btn, callServer('apiResendEmail', [k])).then(function () { toast('ইমেইল গেছে'); callServer('apiApplicant', [k]).then(after); }); }
 function doTest(btn, k, on) {
   busy(btn, callServer('apiSetTest', [[k], on])).then(function (r) { S.boot.applicants = r.applicants; toast(on ? 'টেস্ট আবেদন হিসেবে চিহ্নিত — আর কোনো হিসাবে আসবে না' : 'টেস্ট চিহ্ন তোলা হলো'); closeLayer(); if (S.page === 'applicants') render(); reload(); });
 }
-function doRestore(btn, k) { busy(btn, callServer('apiRestore', [k])).then(function (a) { toast('ফেরানো হলো'); after(a); }); }
+function doRestore(btn, k, force) {
+  busy(btn, callServer('apiRestore', [k, !!force])).then(function (a) {
+    if (a && a.needConfirm === 'dup') return dupAsk(a.dups, 'তবুও ফেরান').then(function (ok) { if (ok) { drWait('ফেরাচ্ছি…'); doRestore(null, k, true); } else openApplicant(k); });
+    toast('ফেরানো হলো'); after(a);
+  }, function () { if (force) openApplicant(k); });
+}
 function doCancel(k) {
   var a = S.cur;
   confirmBox('আবেদন বাতিল', esc(a.nameBn) + ' — বাতিল করবেন? প্রবেশপত্রের লিংকে "বাতিল" দেখাবে।', 'বাতিল করুন',
