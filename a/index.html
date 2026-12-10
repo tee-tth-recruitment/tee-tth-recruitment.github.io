@@ -137,7 +137,7 @@
 .box img.lg{width:64px;height:64px;margin:0 6px}
 .box h1{font-family:'Baloo Da 2',sans-serif;font-size:24px;margin:10px 0 6px;color:#13265a}
 .box p{color:#4a5675;line-height:1.7;margin:6px 0}
-.box input{width:100%;padding:12px;border:1px solid #c9d2e6;border-radius:10px;font:16px 'Noto Sans Bengali',sans-serif;margin-top:8px}
+.box input,.box select.sel{width:100%;padding:12px;border:1px solid #c9d2e6;border-radius:10px;font:16px 'Noto Sans Bengali',sans-serif;margin-top:8px}
 .box .go{width:100%;margin-top:16px;padding:13px;border:0;border-radius:10px;background:linear-gradient(180deg,#e6c77d,#c39a45);color:#1b1404;font:700 16px 'Noto Sans Bengali',sans-serif;cursor:pointer}
 .box .err{color:#d33b3b;min-height:20px;margin-top:8px;font-size:14px}
 .prog{height:6px;background:#e6ebf5;border-radius:6px;overflow:hidden;margin:18px 0 6px}
@@ -370,12 +370,17 @@ function pushOff(quiet) {
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INSTALL = e; document.querySelectorAll('.pinst').forEach(function (b) { b.classList.remove('hide'); }); });
 function installBtn() { return '<button class="go alt pinst' + (INSTALL ? '' : ' hide') + '" onclick="doInstall()">📲 ওয়েব অ্যাপ হিসেবে ইনস্টল করুন</button>'; }
 function doInstall() { if (!INSTALL) return; INSTALL.prompt(); INSTALL.userChoice.then(function () { INSTALL = null; document.querySelectorAll('.pinst').forEach(function (b) { b.classList.add('hide'); }); }); }
-function findForm(err) {
+var FIND_CLS = null;
+function findForm(err, byMobile) {
   document.title = 'আমার আবেদন — শিক্ষক নিয়োগ ২০২৭';
-  root.innerHTML = hero('আমার আবেদন') + '<div class="box card2 scr"><p style="margin:0 0 6px;text-align:center">প্রবেশপত্র, ফলাফল, প্রশিক্ষণ, ডেমো ক্লাস বা নিয়োগ সংক্রান্ত সকল আপডেট এখানে পাবেন। তাই লিংকটি সংরক্ষণ করুন অথবা ওয়েব অ্যাপ হিসেবে ইনস্টল করে নিন।</p>' + installBtn() + '' +
+  var top = hero('আমার আবেদন') + '<div class="box card2 scr"><p style="margin:0 0 6px;text-align:center">প্রবেশপত্র, ফলাফল, প্রশিক্ষণ, ডেমো ক্লাস বা নিয়োগ সংক্রান্ত সকল আপডেট এখানে পাবেন। তাই লিংকটি সংরক্ষণ করুন অথবা ওয়েব অ্যাপ হিসেবে ইনস্টল করে নিন।</p>' + installBtn();
+  if (byMobile) return findFormM(top, err);
+  root.innerHTML = top +
     '<label for="fr">রোল নম্বর</label><input id="fr" inputmode="numeric" maxlength="6" placeholder="ইমেইলে পাওয়া রোল নম্বরটি লিখুন">' +
     '<label for="fm">মোবাইল নম্বর</label><input id="fm" inputmode="tel" placeholder="আবেদনের সময় ব্যবহার করা মোবাইল নম্বর দিন">' +
-    '<button class="go" id="fgo">লগইন</button><div class="err" id="fe" style="text-align:center">' + esc(err || '') + '</div></div>';
+    '<button class="go" id="fgo">লগইন</button><div class="err" id="fe" style="text-align:center">' + esc(err || '') + '</div>' +
+    '<button class="go ghost" id="fswm" style="margin-top:10px">📱 ইমেইল পাননি / রোল জানা নেই? মোবাইল নম্বর দিয়ে ঢুকুন</button></div>';
+  document.getElementById('fswm').onclick = function () { findForm('', true); };
   var go = document.getElementById('fgo');
   go.onclick = function () {
     var fe = document.getElementById('fe');
@@ -386,6 +391,30 @@ function findForm(err) {
     }, function (e) { go.disabled = false; go.textContent = 'লগইন'; document.getElementById('fe').textContent = e.message; });
   };
   document.getElementById('fm').onkeydown = function (e) { if (e.key === 'Enter') go.click(); };
+}
+// রোল ছাড়া: মোবাইল + আবেদনের শ্রেণি
+function findFormM(top, err) {
+  var opts = (FIND_CLS || []).map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + ' শ্রেণি</option>'; }).join('');
+  root.innerHTML = top +
+    '<label for="fm">মোবাইল নম্বর</label><input id="fm" inputmode="tel" placeholder="আবেদনের সময় ব্যবহার করা মোবাইল নম্বর দিন">' +
+    '<label for="fc">কোন শ্রেণির জন্য আবেদন করেছিলেন</label><select id="fc" class="sel"><option value="">' + (FIND_CLS ? '— শ্রেণি বাছুন —' : 'তালিকা আসছে…') + '</option>' + opts + '</select>' +
+    '<button class="go" id="fgo">লগইন</button><div class="err" id="fe" style="text-align:center">' + esc(err || '') + '</div>' +
+    '<button class="go ghost" id="fswr" style="margin-top:10px">🔢 রোল নম্বর জানা আছে? রোল দিয়ে ঢুকুন</button></div>';
+  document.getElementById('fswr').onclick = function () { findForm(''); };
+  if (!FIND_CLS) call('apiAdmitFindM', ['', ''], 0).then(function (r) {
+    FIND_CLS = r.classes || [];
+    var fc = document.getElementById('fc'); if (!fc) return;
+    fc.innerHTML = '<option value="">— শ্রেণি বাছুন —</option>' + FIND_CLS.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + ' শ্রেণি</option>'; }).join('');
+  }, function () {});
+  var go = document.getElementById('fgo');
+  go.onclick = function () {
+    var fe = document.getElementById('fe'), m = document.getElementById('fm').value.trim(), c = document.getElementById('fc').value;
+    if (!m || !c) { fe.textContent = 'মোবাইল নম্বর লিখুন আর শ্রেণি বাছুন।'; return; }
+    fe.textContent = ''; go.disabled = true; go.textContent = 'লগইন হচ্ছে…';
+    call('apiAdmitFindM', [m, c], 0, function (n) { go.textContent = 'অনেকে একসাথে দেখছেন — আবার চেষ্টা (' + N(n) + ')…'; }).then(function (r) {
+      location.hash = r.token;
+    }, function (e) { go.disabled = false; go.textContent = 'লগইন'; document.getElementById('fe').textContent = e.message; });
+  };
 }
 function waiting(t) { root.innerHTML = hero('আমার আবেদন') + '<div class="box card2 scr" style="text-align:center"><b style="font-size:17px;color:#13265a">' + t + '</b><div class="prog"><i></i></div><p id="wt">কয়েক সেকেন্ড অপেক্ষা করুন, পাতা বন্ধ করবেন না।</p></div>'; }
 function linksRow(d) {
