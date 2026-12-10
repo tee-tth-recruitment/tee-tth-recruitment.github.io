@@ -2198,7 +2198,7 @@ function seLoad(btn) {
 function seRooms() { if (!SE.edit) SE.edit = JSON.parse(JSON.stringify(SE.st.rooms)); return SE.edit; }
 function seDraw() {
   var st = SE.st, R = seRooms(), h = '';
-  var cap = R.reduce(function (t, r) { return t + (r.rows || 0) * (r.benches || 0) * (r.perBench || 0); }, 0);
+  var cap = R.reduce(function (t, r) { return t + seCap(r); }, 0);
   var dirty = JSON.stringify(R.map(seClean)) !== JSON.stringify(st.rooms.map(seClean));
   var SH = st.shifts || [], on = SH.length > 0;
   // আসনের ঘাটতি: প্রতি শিফটে কক্ষের আসনের চেয়ে বেশি প্রার্থী + শিফট না পাওয়া প্রার্থী
@@ -2219,13 +2219,14 @@ function seDraw() {
   // কক্ষের তালিকা
   h += '<div class="card"><h3>' + icon('home') + 'কক্ষ<span class="sp"></span><button class="btn sm" onclick="seAdd()">' + icon('plus') + 'কক্ষ যোগ</button></h3>';
   if (!R.length) h += '<div class="empty">' + icon('home') + 'এখনো কোনো কক্ষ নেই — "কক্ষ যোগ" চাপুন।</div>';
-  else h += '<div class="tw"><table class="t rm"><tr><th>তলা</th><th>কক্ষ</th><th>সারি</th><th>সারিতে বেঞ্চ</th><th>বেঞ্চে কয়জন</th><th style="text-align:right">আসন</th><th style="text-align:right">' + (on ? 'বসানো (' + SH.map(function (x, i) { return N(i + 1); }).join(' · ') + ' শিফট)' : 'বসানো') + '</th><th></th></tr>' +
+  else h += '<div class="tw"><table class="t rm"><tr><th>তলা</th><th>কক্ষ</th><th>সারি</th><th>সারিতে বেঞ্চ</th><th>বেঞ্চে কয়জন</th><th>আসন</th><th style="text-align:right">' + (on ? 'বসানো (' + SH.map(function (x, i) { return N(i + 1); }).join(' · ') + ' শিফট)' : 'বসানো') + '</th><th></th></tr>' +
     R.map(function (r, i) {
-      var c = (r.rows || 0) * (r.benches || 0) * (r.perBench || 0);
+      var g = seGrid(r), c = seCap(r);
       return '<tr><td><input class="in" value="' + esc(r.floor) + '" placeholder="যেমন ৩য়" oninput="SE.edit[' + i + '].floor=this.value" onchange="seDraw()"></td>' +
         '<td><input class="in" value="' + esc(r.name) + '" placeholder="যেমন ৩০২" oninput="SE.edit[' + i + '].name=this.value" onchange="seDraw()"></td>' +
         ['rows', 'benches', 'perBench'].map(function (k) { return '<td><input class="in" type="number" min="1" value="' + esc(r[k]) + '" onchange="SE.edit[' + i + '].' + k + '=+this.value;seDraw()"></td>'; }).join('') +
-        '<td style="text-align:right;font-weight:700">' + N(c) + '</td><td style="text-align:right;white-space:nowrap">' + (on ? SH.map(function (x) { var u = ((r.sh || {})[x.id] || {}).used || 0; return '<span title="' + esc(x.name) + '">' + N(u) + '</span>'; }).join(' · ') : N(r.used || 0)) + '</td>' +
+        '<td><input class="in" type="number" min="1" max="500" style="max-width:110px;font-weight:700" placeholder="' + g + '" title="ফাঁকা রাখলে সারি × বেঞ্চ × বেঞ্চে কয়জন = ' + g + '" value="' + esc(r.seats || '') + '" onchange="SE.edit[' + i + '].seats=Math.max(0,Math.floor(+this.value||0));seDraw()">' +
+          (+r.seats && +r.seats !== g ? '<div class="tiny" style="margin-top:3px;white-space:nowrap">হিসাবে ' + N(g) + (+r.seats > g ? ' · বাড়তি ' + N(r.seats - g) : '') + '</div>' : '') + '</td><td style="text-align:right;white-space:nowrap">' + (on ? SH.map(function (x) { var u = ((r.sh || {})[x.id] || {}).used || 0; return '<span title="' + esc(x.name) + '">' + N(u) + '</span>'; }).join(' · ') : N(r.used || 0)) + '</td>' +
         '<td style="white-space:nowrap"><button class="btn sm ghost" onclick="seMv(' + i + ',-1)">' + icon('up') + '</button><button class="btn sm ghost" onclick="seMv(' + i + ',1)">' + icon('down') + '</button>' +
         (r.used ? '' : '<button class="btn sm ghost" onclick="SE.edit.splice(' + i + ',1);seDraw()">' + icon('trash') + '</button>') + '</td></tr>';
     }).join('') + '</table></div>';
@@ -2263,11 +2264,16 @@ function seDraw() {
   }).join('') + '</div>';
   $('seBox').innerHTML = h;
 }
-function seClean(r) { return [r.id || '', String(r.floor || ''), String(r.name || ''), +r.rows || 0, +r.benches || 0, +r.perBench || 0]; }
+function seClean(r) { return [r.id || '', String(r.floor || ''), String(r.name || ''), +r.rows || 0, +r.benches || 0, +r.perBench || 0, +r.seats || 0]; }
+// কক্ষের আসন: হাতে বসানো থাকলে সেটা, নইলে সারি × বেঞ্চ × বেঞ্চে কয়জন
+function seGrid(r) { return (+r.rows || 0) * (+r.benches || 0) * (+r.perBench || 0); }
+function seCap(r) { return +r.seats || seGrid(r); }
+// ছাপায় জায়গা: সারি · বেঞ্চ, বা বাড়তি আসন
+function sePos(a, r, long) { return a.extra ? 'বাড়তি আসন ' + seBn(a.extra) : long ? 'সারি ' + seBn(a.row) + ', বেঞ্চ ' + seBn(a.bench) : seBn(a.row) + ' · ' + seBn(a.bench) + (r.perBench > 1 ? ' (' + seBn(a.pos) + ')' : ''); }
 function seAdd() { seRooms().push({ floor: '', name: '', rows: 5, benches: 4, perBench: 2 }); seDraw(); }
 function seMv(i, d) { var R = seRooms(), j = i + d; if (j < 0 || j >= R.length) return; var t = R[i]; R[i] = R[j]; R[j] = t; seDraw(); }
 function seSaveRooms(btn) {
-  busy(btn, callServer('apiSaveRooms', [seRooms().map(function (r) { return { id: r.id, floor: r.floor, name: r.name, rows: r.rows, benches: r.benches, perBench: r.perBench }; })])).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast('সেভ হয়েছে'); shLoad(); });
+  busy(btn, callServer('apiSaveRooms', [seRooms().map(function (r) { return { id: r.id, floor: r.floor, name: r.name, rows: r.rows, benches: r.benches, perBench: r.perBench, seats: +r.seats || 0 }; })])).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast('সেভ হয়েছে'); shLoad(); });
 }
 function seGen(btn) {
   var go = function () { busy(btn, callServer('apiSeatGenerate')).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast(N(st.seated) + ' জন বসানো হয়েছে' + (st.unseated ? ' · ' + N(st.unseated) + ' জনের আসন হয়নি' : '')); }); };
@@ -2321,7 +2327,7 @@ function sePrint(btn, kind) {
       var rooms = pl.rooms;
       if (kind === 'door') body += rooms.map(function (r) {
         return '<div class="pg">' + head(pl, r, 'দরজার তালিকা') + '<table><tr><th style="width:12mm">ক্রম</th><th style="width:26mm">রোল</th><th>নাম</th><th>শ্রেণি — বিষয়</th><th style="width:30mm">সারি · বেঞ্চ</th></tr>' +
-          r.list.map(function (a, i) { return '<tr><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td>' + esc(a.cls + ' — ' + a.subject) + '</td><td>' + seBn(a.row) + ' · ' + seBn(a.bench) + (r.perBench > 1 ? ' (' + seBn(a.pos) + ')' : '') + '</td></tr>'; }).join('') +
+          r.list.map(function (a, i) { return '<tr><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td>' + esc(a.cls + ' — ' + a.subject) + '</td><td>' + sePos(a, r) + '</td></tr>'; }).join('') +
           '</table><div class="ft"><span>মোট ' + seBn(r.list.length) + ' জন</span><span>' + esc(p.exam.org) + '</span></div></div>';
       }).join('');
       if (kind === 'attend') body += rooms.map(function (r) {
@@ -2334,7 +2340,7 @@ function sePrint(btn, kind) {
         var all = []; rooms.forEach(function (r) { r.list.forEach(function (a) { all.push({ a: a, r: r }); }); });
         for (var i = 0; i < all.length; i += 24) {
           body += '<div class="pg"><div class="st">' + all.slice(i, i + 24).map(function (x) {
-            return '<div class="sk"><div class="r">' + seBn(x.a.roll) + '</div><div class="n">' + esc(x.a.name) + '</div><div class="s">' + esc(x.a.cls + ' — ' + x.a.subject) + '</div><div class="s">' + esc(shN(pl) + seRoomName(x.r)) + ' · সারি ' + seBn(x.a.row) + ', বেঞ্চ ' + seBn(x.a.bench) + '</div></div>';
+            return '<div class="sk"><div class="r">' + seBn(x.a.roll) + '</div><div class="n">' + esc(x.a.name) + '</div><div class="s">' + esc(x.a.cls + ' — ' + x.a.subject) + '</div><div class="s">' + esc(shN(pl) + seRoomName(x.r)) + ' · ' + sePos(x.a, x.r, true) + '</div></div>';
           }).join('') + '</div></div>';
         }
       }
