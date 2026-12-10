@@ -2307,6 +2307,7 @@ function seDraw() {
     (ALL ? '' : '<button class="btn" onclick="sePrint(this,\'sticker\')">বেঞ্চের স্টিকার (পাতায় ২৪টা)</button>') +
     '<button class="btn" onclick="sePrint(this,\'attend\')">হাজিরা-সইয়ের খাতা</button>' +
     '<button class="btn" onclick="sePrint(this,\'qcount\')">প্রশ্নের হিসাব</button></div>' +
+    '<label class="tiny" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer"><input type="checkbox" ' + (seDuplex() ? 'checked ' : '') + 'onchange="seDuplexSet(this.checked)"> হাজিরা-সইয়ের খাতা দুই পিঠে ছাপব — প্রতিটা কক্ষ নতুন কাগজে শুরু হবে (দরকারে একটা পিঠ ফাঁকা থাকবে)। প্রিন্টের জানালায় "Two-sided / দুই পিঠ" বাছবেন।</label>' +
     '<div class="tiny" style="margin-top:8px">নতুন জানালায় খুলবে — সেখান থেকে প্রিন্ট বা "Save as PDF"।' + (st.locked ? '' : ' ⚠️ আসন এখনো চূড়ান্ত নয় — ছাপার আগে চূড়ান্ত করে নিন।') + '</div></div>';
   // কক্ষভিত্তিক বিষয়
   if (st.seated) h += '<div class="card"><h3>' + icon('book') + 'কোন কক্ষে কোন বিষয়</h3>' + (on ? SH : [{ id: '' }]).map(function (x) {
@@ -2375,7 +2376,7 @@ function seLock(btn, on) {
 /* ---------- ছাপা ---------- */
 var SE_CSS = '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans Bengali",sans-serif;color:#1b2333;font-size:11pt}' +
   '.pg{page-break-after:always}.pg:last-child{page-break-after:auto}h1{font-size:15pt;margin:0;color:#13265a}h2{font-size:12pt;margin:2mm 0 0;font-weight:600;color:#55607a}' +
-  '.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.2pt solid #13265a;padding-bottom:2mm;margin-bottom:3mm}.big{font-size:22pt;font-weight:800;color:#13265a}' +
+  '.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.2pt solid #13265a;padding-bottom:2mm;margin-bottom:3mm}.big{font-size:22pt;font-weight:800;color:#13265a;white-space:nowrap;text-align:right;padding-left:4mm}' +
   'table{width:100%;border-collapse:collapse}th,td{border:.5pt solid #9aa4bb;padding:1.6mm 2mm;text-align:left;vertical-align:middle}th{background:#eef2f9;font-size:10pt}' +
   '.st{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.sk{border:.6pt dashed #9aa4bb;height:34.5mm;padding:3mm 4mm;display:flex;flex-direction:column;justify-content:center;text-align:center}' +
   '.sk .r{font-size:24pt;font-weight:800;color:#13265a;letter-spacing:1pt;line-height:1.1}.sk .n{font-weight:700;font-size:11pt;margin-top:1mm}.sk .s{font-size:9pt;color:#55607a}' +
@@ -2387,6 +2388,8 @@ var SE_CSS = '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;fo
   '.gt td,.gt th{font-size:13pt;padding:2.6mm 3mm}.gt .rn{font-size:15pt;font-weight:700}.gt .fl{font-size:10pt;color:#55607a}' +
   '.tot td{font-weight:800}.ft{margin-top:4mm;font-size:9pt;color:#55607a;display:flex;justify-content:space-between}';
 function seBn(n) { return N(n); }
+function seDuplex() { try { return localStorage.getItem('rc_duplex') !== '0'; } catch (e) { return true; } }
+function seDuplexSet(on) { try { localStorage.setItem('rc_duplex', on ? '1' : '0'); } catch (e) {} toast(on ? 'দুই পিঠে ছাপার মতো সাজানো হবে' : 'এক পিঠে ছাপার মতো (ফাঁকা পিঠ ছাড়া)'); }
 function seRollN(x) { return Number(String(x || '').replace(/\D/g, '')) || 0; }
 function seRoomName(r) { return (r.floor ? r.floor + ' তলা · ' : '') + 'কক্ষ ' + r.name; }
 function sePrint(btn, kind) {
@@ -2427,11 +2430,19 @@ function sePrint(btn, kind) {
           r.list.map(function (a, i) { return '<tr><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td>' + esc(a.cls + ' — ' + a.subject) + '</td>' + (ps ? '<td>' + sePos(a, r) + '</td>' : '') + '</tr>'; }).join('') +
           '</table><div class="ft"><span>মোট ' + seBn(r.list.length) + ' জন</span><span>' + esc(p.exam.org) + '</span></div></div>';
       }).join('');
-      if (kind === 'attend') body += rooms.map(function (r) {
-        return '<div class="pg">' + head(pl, r, 'হাজিরা-সইয়ের খাতা') + '<table><tr><th style="width:12mm">ক্রম</th><th style="width:24mm">রোল</th><th>নাম</th><th style="width:44mm">শ্রেণি — বিষয়</th><th style="width:40mm">পরীক্ষার্থীর সই</th></tr>' +
-          r.list.map(function (a, i) { return '<tr style="height:9mm"><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td style="font-size:9.5pt">' + esc(a.cls + ' — ' + a.subject) + '</td><td></td></tr>'; }).join('') +
-          '</table><div class="ft"><span>উপস্থিত: ______ · অনুপস্থিত: ______</span><span>কক্ষ পরিদর্শকের সই: ____________________</span></div></div>';
-      }).join('');
+      // হাজিরা: প্রতি পাতায় নির্দিষ্ট ১৭ জন (সারি ~১২ মিমি, সইয়ের জায়গা) (পাতা গোনা নিশ্চিত); দুই পিঠে ছাপলে বিজোড় পাতার কক্ষের পরে একটা
+      // ফাঁকা পিঠ — তাতে প্রতিটা কক্ষ নতুন কাগজে শুরু হয়, এক কক্ষের তালিকা আরেক কক্ষের কাগজের পেছনে যায় না
+      if (kind === 'attend') rooms.forEach(function (r) {
+        var per = 17, pages = Math.max(1, Math.ceil(r.list.length / per));
+        for (var pi = 0; pi < pages; pi++) {
+          var last = pi === pages - 1;
+          body += '<div class="pg">' + head(pl, r, 'হাজিরা-সইয়ের খাতা' + (pages > 1 ? ' · পাতা ' + seBn(pi + 1) + '/' + seBn(pages) : '')) + '<table><tr><th style="width:12mm">ক্রম</th><th style="width:24mm">রোল</th><th>নাম</th><th style="width:44mm">শ্রেণি — বিষয়</th><th style="width:40mm">পরীক্ষার্থীর সই</th></tr>' +
+            r.list.slice(pi * per, pi * per + per).map(function (a, i) { return '<tr style="height:12.4mm"><td>' + seBn(pi * per + i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td style="font-size:9.5pt">' + esc(a.cls + ' — ' + a.subject) + '</td><td></td></tr>'; }).join('') +
+            '</table><div class="ft">' + (last ? '<span>উপস্থিত: ______ · অনুপস্থিত: ______</span><span>কক্ষ পরিদর্শকের সই: ____________________</span>'
+              : '<span>পরের পাতায় চলবে →</span><span>' + esc(seRoomName(r)) + ' · মোট ' + seBn(r.list.length) + ' জন</span>') + '</div></div>';
+        }
+        if (seDuplex() && pages % 2) body += '<div class="pg"><div style="text-align:center;color:#9aa4bb;padding-top:120mm;font-size:10pt">এই পিঠ ইচ্ছে করে ফাঁকা — পরের কক্ষ নতুন কাগজে শুরু</div></div>';
+      });
       // স্টিকার: প্রতি শিফট নতুন পাতায় শুরু (বেঞ্চে শিফট ধরে লাগানো যায়)
       if (kind === 'sticker') {
         var all = []; rooms.forEach(function (r) { r.list.forEach(function (a) { all.push({ a: a, r: r }); }); });
