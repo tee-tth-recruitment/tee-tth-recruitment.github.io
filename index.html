@@ -936,7 +936,7 @@ function confirmBox(title, text, okText, extra) {
 }
 
 /* ---------- অবস্থা ---------- */
-var S = { boot: null, page: 'home', af: { tab: 'all', q: '', cls: '', subj: '', res: '', inst: '', instq: '' }, subEdit: null, logs: null, sms: null, users: null, sec: null };
+var S = { boot: null, page: 'home', af: { tab: 'all', q: '', cls: '', subj: '', res: '', inst: '', instq: '', area: '', addrq: '', shift: '' }, subEdit: null, logs: null, sms: null, users: null, sec: null };
 var ST = { approved: ['অনুমোদিত', 'ok'], problem: ['সমস্যা', 'bad'], pending: ['অপেক্ষায়', 'warn'], cancelled: ['বাতিল', ''] };
 function can(p) { var me = S.boot && S.boot.me; return !!me && (me.owner || me.perms.indexOf(p) !== -1); }
 // সংবেদনশীল নিয়ন্ত্রণ (লিংক-QR, কোড, চালু/বন্ধ, গেটওয়ে, ফর্ম, তারিখ, লেখা, নোটিশ) — সার্ভারও একই নিয়ম মানে (canSecure_)
@@ -1164,7 +1164,7 @@ function page_applicants() {
   h += '<div class="tabs">' + [['all', 'সব'], ['approved', 'অনুমোদিত'], ['problem', 'সমস্যা'], ['pending', 'অপেক্ষায়'], ['cancelled', 'বাতিল']].concat(S.boot.me.owner && cnt.test ? [['test', '🧪 টেস্ট']] : []).map(function (t) {
     return '<button class="' + (af.tab === t[0] ? 'on' : '') + '" onclick="S.af.tab=\'' + t[0] + '\';render()">' + t[1] + '<span>' + N(cnt[t[0]] || 0) + '</span></button>';
   }).join('') + '</div>';
-  var nf = [af.cls, af.subj, af.res, af.inst, af.instq].filter(function (x) { return x; }).length;
+  var nf = afCount();
   h += '<div class="bar"><input class="in" id="aq" placeholder="রোল, নাম বা মোবাইল দিয়ে খুঁজুন…" value="' + esc(af.q) + '">' +
     '<button class="btn mfbtn' + (nf ? ' on' : '') + '" onclick="S.mfo=!S.mfo;document.body.classList.toggle(\'mfo\',S.mfo)">' + icon('set') + 'ছাঁকনি' + (nf ? ' · ' + N(nf) : '') + '</button>' +
     '<select class="sel mf" id="acls"><option value="">সব শ্রেণি</option>' + classes.map(function (c) { return '<option' + (af.cls === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
@@ -1174,6 +1174,12 @@ function page_applicants() {
   h += '<div class="bar mf"><select class="sel" id="ares"><option value="">সব ফলাফল</option>' + [['pass', 'উত্তীর্ণ'], ['wait', 'অপেক্ষমাণ'], ['fail', 'অনুত্তীর্ণ'], ['absent', 'অনুপস্থিত'], ['none', 'ফলাফল হয়নি']].map(function (r) { return '<option value="' + r[0] + '"' + (af.res === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
     '<select class="sel" id="ainst"><option value="">সব প্রতিষ্ঠান (' + N(insts.length) + ')</option>' + insts.map(function (g) { return '<option value="' + esc(g.k) + '"' + (af.inst === g.k ? ' selected' : '') + '>' + esc(g.name) + ' · ' + N(g.n) + '</option>'; }).join('') + '</select>' +
     '<input class="in" id="ainq" placeholder="প্রতিষ্ঠানের নামের অংশ লিখে খুঁজুন (যেমন ঢাকা কলেজ)" value="' + esc(af.instq) + '"></div>';
+  // ঠিকানা: এলাকা নিজে চেনা (বাংলা/ইংরেজি নানা বানান এক এলাকায়) + ঠিকানার অংশ লিখে খোঁজা; শিফট থাকলে শিফট
+  var ag = areaGroups(A), SHS = shiftList();
+  h += '<div class="bar mf"><select class="sel" id="aarea"><option value="">সব এলাকা</option>' + ag.map(function (g) { return '<option value="' + esc(g.k) + '"' + (af.area === g.k ? ' selected' : '') + '>📍 ' + esc(g.name) + ' · ' + N(g.n) + '</option>'; }).join('') + '</select>' +
+    '<input class="in" id="aaddr" placeholder="ঠিকানার অংশ লিখে খুঁজুন (যেমন শেওড়াপাড়া বা Shewrapara)" value="' + esc(af.addrq) + '">' +
+    (SHS.length ? '<select class="sel" id="ashift"><option value="">সব শিফট</option>' + SHS.map(function (x) { return '<option value="' + esc(x.id) + '"' + (af.shift === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '<option value="-"' + (af.shift === '-' ? ' selected' : '') + '>শিফট নেই</option></select>' : '') +
+    (can('applicants_edit') ? '<button class="btn sm" onclick="areaEdit()" title="কোন শব্দ দেখে কোন এলাকা চেনা হবে">📍 এলাকার তালিকা</button>' : '') + '</div>';
   h += '<div class="selrow"><label class="ck"><input type="checkbox" id="selAll"> <span id="selAllTx">সব বাছাই</span></label><span class="tiny" id="selCnt"></span><span class="sp" style="flex:1"></span><span class="tiny" id="visCnt"></span>' +
     (canSec() ? '<button class="btn sm gold" onclick="phoneCopy()">📋 নম্বর কপি</button>' : '') + '</div>';
   h += '<div class="list" id="alist"></div><div class="bulk hide" id="bulk"></div>';
@@ -1182,7 +1188,7 @@ function page_applicants() {
 /* ---------- একসঙ্গে অনেকজন ---------- */
 function rowKey(a) { return String(a.roll || a.rid); }
 function visibleList() {
-  var iq = instKey(S.af.instq), af = S.af, q = af.q.trim().toLowerCase().replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); });
+  var iq = instKey(S.af.instq), aq = areaNorm(S.af.addrq), af = S.af, q = af.q.trim().toLowerCase().replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); });
   return (S.boot.applicants || []).filter(function (a) {
     if (af.tab === 'test') { if (!a.test) return false; } else if (a.test || (af.tab !== 'all' && a.status !== af.tab)) return false;
     if (af.cls && a.cls !== af.cls) return false;
@@ -1190,6 +1196,9 @@ function visibleList() {
     if (af.res && (af.res === 'none' ? a.res : a.res !== af.res)) return false;
     if (af.inst && instKey(a.institution) !== af.inst) return false;
     if (iq && instKey(a.institution).indexOf(iq) === -1) return false;
+    if (af.area && (areaOf(a.addr) || AREA_NONE) !== af.area) return false;
+    if (aq && areaNorm(a.addr).indexOf(aq) === -1) return false;
+    if (af.shift && (af.shift === '-' ? a.sh : a.sh !== af.shift)) return false;
     if (q && (String(a.roll) + ' ' + a.nameBn + ' ' + a.nameEn + ' ' + a.mobile).toLowerCase().indexOf(q) === -1) return false;
     return true;
   });
@@ -1201,6 +1210,120 @@ function instGroups(A) {
   A.forEach(function (a) { if (a.test) return; var k = instKey(a.institution); if (!k) return; var g = by[k] = by[k] || { k: k, n: 0, names: {} }; g.n++; var nm = String(a.institution).trim(); g.names[nm] = (g.names[nm] || 0) + 1; });
   return Object.keys(by).map(function (k) { var g = by[k]; g.name = Object.keys(g.names).sort(function (x, y) { return g.names[y] - g.names[x]; })[0]; return g; }).sort(function (x, y) { return y.n - x.n || (x.name < y.name ? -1 : 1); });
 }
+function afCount() { var af = S.af; return [af.cls, af.subj, af.res, af.inst, af.instq, af.area, af.addrq, af.shift].filter(function (x) { return x; }).length; }
+function shiftList() { return ((S.boot.settings || {}).shifts || []).filter(function (x) { return x && x.id && x.date && x.start; }); }
+function shiftName(id) { var x = shiftList().filter(function (y) { return y.id === id; })[0]; return x ? x.name : ''; }
+
+/* ---------- ঠিকানা থেকে এলাকা ----------
+ * প্রার্থীরা ঠিকানা নিজের মতো লেখেন (Shewrapara / Shawrapara / শেওড়াপাড়া…) — তালিকার শব্দ মিললে সেই এলাকা।
+ * তালিকার ক্রমই অগ্রাধিকার: ওপরের এলাকা আগে মেলে (তাই ছোট এলাকা ওপরে, "মিরপুর (অন্যান্য)", "ঢাকা (অন্যান্য)" নিচে)।
+ * শব্দ মেলানোর আগে: ছোট হাতের, ফাঁক-দাঁড়ি-কমা বাদ, বাংলা অঙ্ক → ইংরেজি, ী→ি, ূ→ু, চন্দ্রবিন্দু বাদ।
+ * অঙ্কে শেষ হওয়া শব্দের পরে অঙ্ক থাকলে মেলে না (mirpur1 ≠ mirpur10)। "a+b" = দুটো শব্দই থাকতে হবে।
+ * অ্যাপ থেকে বদলানো যায় (প্রার্থী → 📍 এলাকার তালিকা) — সেটিংসের areas; ফাঁকা থাকলে নিচের শুরুর তালিকা। */
+var AREA_SEED = [
+  ['জাহাঙ্গীরনগর বিশ্ববিদ্যালয়', 'jahangirnagar, জাহাঙ্গিরনগর, alberuni, kamaluddin'],
+  ['শেওড়াপাড়া', 'shewrapara, shawrapara, shewarapa, shewrapa, sewra, shorgolane, শেওড়াপাড়া, শেওড়া'],
+  ['কাজীপাড়া', 'kazipara, kaziara, kajipara, কাজিপাড়া, কাজিপাড়'],
+  ['মিরপুর-১০ / সেনপাড়া', 'mirpur10, mirpyr10, মিরপুর10, senpara, সেনপাড়া, benarosi, বেনারশি'],
+  ['৬০ ফিট / পীরেরবাগ', '60feet, 60fit, 60ফিট, pirerbag, পিরেরবাগ, barekmolla, বারেকমোল্লা'],
+  ['আগারগাঁও / তালতলা / শেরেবাংলা নগর', 'agargaon, agargoan, agarrgaon, আগারগাও, taltola, তালতলা, তাততলা, sherebangla, শেরেবাংলা, শেরইবাংলা, shishumela, শিশুমেলা, muktihousing, মুক্তিহাউজিং'],
+  ['ফার্মগেট / তেজগাঁও', 'farmgate, framget, faramget, ফার্মগেট, tejgaon, তেজগাও, nakhalpara, নাখালপাড়া, rajabazar, rajabajer, monipuripara, munipuripara, indiraroad, khamarbari, tejkunipara, তেজকুনিপাড়া, sukrabad, bijoysarani, বিজয়সারনি, panthapath, panthapth, begunbari, satrasta'],
+  ['মিরপুর-১', 'mirpur1, mirpur01, মিরপুর1, ansarcamp, ancercamp, ansercamp, আনসারক্যাম্প, paikpara, পাইকপাড়া, tolarbag, tolarbagg, shahali, শাহআলি, ahmednagar, ahmmednagar, ahammednagor, আহমেদনগর, golartek, golertack, mazarroad, bishil, বিশিল, rainkhola, রাইনখোলা, janatahousing'],
+  ['মিরপুর-২ / মনিপুর / রূপনগর', 'mirpur2, mirpur02, মিরপুর2, monipur, মনিপুর, borobag, rupnagar, রুপনগর, রূপনগর'],
+  ['মিরপুর-৬ / ৭', 'mirpur6, mirpur06, mirpur7, mirpur07, মিরপুর6, মিরপুর7, section6, সেকশন6, arambeg, mollikahousing'],
+  ['মিরপুর-১১ / ১২ / পল্লবী', 'mirpur11, mirpur12, mirpur9, মিরপুর11, মিরপুর12, pallabi, pollobi, পল্লবি, palashnagar, polashnagar, পলাশনগর, kalshi, easternhousing, duaripara'],
+  ['মিরপুর-১৩ / ১৪ / ১৫ / কাফরুল', 'mirpur13, mirpur14, mirpur15, mirpyr13, মিরপুর13, মিরপুর14, ibrahimpur, ইব্রাহিমপুর, ইবরাহিমপুর, kafrul, কাফরুল, rakeen, kamalkhan'],
+  ['কল্যাণপুর / শ্যামলী', 'kallyanpur, kalyanpur, kallynpur, kollyanpur, kallayananpur, kallanpur, কল্যাণপুর, shyamoli, shymoli, shaymoli, শ্যামলি, darussalam, gabtoli, asadgate, আসাদগেট'],
+  ['মিরপুর (অন্যান্য)', 'mirpur, মিরপুর, bup'],
+  ['মোহাম্মদপুর', 'mohammadpur, mohammedpur, মোহাম্মদপুর, bosila, basila, বসিলা, lalmatia, jafrabad, mohammadihousing'],
+  ['ঢাকা বিশ্ববিদ্যালয় / শাহবাগ', 'universityofdhaka, dhakauniversity, ঢাকাবিশ্ববিদ্যালয়, ঢাকাইউনিভার্সিটি, ঢাবি, ducampus, duhall, halldu, surjasen, সূর্যসেন, mohsinhall, mohshinhall, মুহসিনহল, zahurul, জহুরুলহক, mujibhall, মুজিবহল, sheikhmujib, শেখমুজিব, bijoy71, bijoyekattor, বিজয়একাত্তর, বিজয়71, shahidullahhall, শহিদুল্লাহ, fazlul, fazilatunnesa, sufiakamal, sufiyakamal, সুফিয়াকামাল, jasimuddin, jashimuddin, জসিমউদ্দিন, ziaurrahman, জিয়াহল, ruqayyah, shamsunnahar, amarekushey, jagannath, afrahman, shahbag, shabag, শাহবাগ, buet, বুয়েট, eden, ইডেন, bakshibazar, bokshibazar, বকশিবাজার, salimullah'],
+  ['ধানমন্ডি / নিউমার্কেট / আজিমপুর / লালবাগ', 'dhanmondi, dhanmodi, ধানমন্ডি, ধানমণ্ডি, zigatola, jigatola, জিগাতলা, kolabagan, কলাবাগান, azimpur, ajimpur, আজিমপুর, newmarket, নিউমার্কেট, greenroad, গ্রিনরোড, sciencelab, nilkhet, lalbag, লালবাগ, hazaribagh, kathalbagan, eliphantroad, elephantroad, hatirpool, hatirpul, sankar, pilkhana, পিলখানা, jhauchar, nawabganj, nobabganj'],
+  ['মগবাজার / মালিবাগ / শান্তিনগর', 'moghbazar, mogbazar, মগবাজার, ramna, shantinagar, শান্তিনগর, malibagh, মালিবাগ, eskaton, siddheshwari, shiddeshwari, segunbagicha, সেগুনবাগিচা, modhubag, মধুবাগ, hatirjheel, হাতিরঝিল, হতিরঝিল, jheelpar, shahjahanpur, chowdhurypara'],
+  ['মহাখালী / বনানী / গুলশান', 'mohakhali, মহাখালি, banani, gulshan, niketan, নিকেতন, wireless, ওয়্যারলেস, আর্জতপাড়া'],
+  ['মতিঝিল / পুরান ঢাকা', 'motijheel, মতিঝিল, wari, ওয়ারি, tikatuli, টিকাটুলি, hatkhola, gendaria, গেন্ডারিয়া, bangshal, বংশাল, sadarghat, sodorghat, সদরঘাট, sutrapur, narinda, laxmibazar, lakshmibazar, armanitola, nayabazar, noyabazar, tatibazar, nazimuddin, purandhaka, chankarpul, golapbagh, doyagonj, দয়াগঞ্জ, gulistan, kamlapur, dholaikhal, ধোলাইখাল, tatkhana, avoydas, অভয়দাস, segun'],
+  ['যাত্রাবাড়ী / ডেমরা / মুগদা / বাসাবো', 'jatrabari, যাত্রাবাড়ি, যাএাবাড়ি, demra, ডেমরা, mugda, maniknagar, মানিকনগর, basabo, bashabo, madartek, sabujbag, matuail, মাতুয়াইল, shonirakra, শনিরআখড়া, kadamtali, kadamtoli, কদমতলি, jurain, জুরাইন, dhonia, donia, ধনিয়া, rayerbag, sarulia, manda, goran, khilgaon, khilgoan, খিলগাও, meradia, kutubkhali, distrilary, muradpur, dholaipar, ধোলাইপার'],
+  ['বাড্ডা / রামপুরা / বনশ্রী / বসুন্ধরা', 'badda, বাড্ডা, rampura, রামপুরা, banasree, বনশ্রি, aftabnagar, vatara, notunbazar, bashundhara, বসুন্ধরা, satarkul, সাতারকুল, kuril, merul'],
+  ['উত্তরা / বিমানবন্দর / খিলক্ষেত', 'uttara, uttra, uttora, উত্তরা, airport, বিমানবন্দর, ashkona, khilkhet, dakshinkhan, দক্ষিনখান, uttarkhan, turag, diabari, diyabari, azampur, kawla, কাওলা, hajcamp, abdullahpur, আব্দুল্লাহপুর, dhorongartek, baunia, mostul, nikunjo'],
+  ['ক্যান্টনমেন্ট', 'cantonment, canbtonment, ক্যান্টনমেন্ট, ecb, ইসিবি, matikata, মাটিকাটা, kochukhet, kachukhet, kochuket, কচুক্ষেত, vasantek, vashantek, baganbari, ziacolony'],
+  ['সাভার / আশুলিয়া', 'savar, saver, সাভার, ashulia, আশুলিয়া, aminbazar, আমিনবাজার, birulia, বিরুলিয়া, বিরুলিয়া, hemayetpur, নবিনগর, daffodil, dhamrai, ধামরাই, zirani, khagan, kaundiya, polur, baliarpur, bishmile'],
+  ['কেরানীগঞ্জ', 'keraniganj, keranuganj, keranighanj, কেরানিগঞ্জ, jinjira, জিঞ্জিরা, ramerkanda'],
+  ['গাজীপুর / টঙ্গী', 'gazipur, গাজিপুর, tongi, টঙ্গি, টুঙ্গি, kaliakair, kaliakoir, konabari, কোনাবাড়ি, kashimpur, কাশিমপুর, joydebpur, জয়দেবপুর, chowrasta, খাইলকুর'],
+  ['নারায়ণগঞ্জ', 'narayanganj, narayangonj, narayangon, নারায়ণগঞ্জ, siddhirganj, siddirganj, shiddhirganj, siddirgonj, সিদ্ধিরগঞ্জ, chasara, cashara, fatullah, ফতুল্লা, kanchpur, sonargaon, sonargoan, araihazar, adamjee, bhumipolly'],
+  ['ঢাকার বাইরে', 'munshiganj, sreenagar, gazaria, chattogram, chattagram, চট্টগ্রাম, coxsbazar, rangpur, রংপুর, kushtia, mymensingh, chandpur, khulna, shariatpur, tangail, টাঙ্গাইল, rajbari, brahmanbaria, noakhali, নোয়াখালি, sylhet, dinajpur, দিনাজপুর, narsingdi, narshingdi, নরসিংদি, cumilla, comilla, bogura, satkhira, magura, faridpur, jamalpur, natore, jessore, যশোর, pirojpur, panchagarh, পঞ্চগড়, gopalganj, khagrachhari, লক্ষ্মিপুর, lakshmipur, patuakhali, পটুয়াখালি, bhairab, islamicuniversity, rajshahi'],
+  ['ঢাকা (অন্যান্য)', 'dhaka, ঢাকা']
+];
+function areaNorm(s) {
+  s = String(s || '').normalize ? String(s || '').normalize('NFC') : String(s || '');
+  s = s.toLowerCase().replace(/[\u200c\u200d\u0981]/g, '').replace(/ী/g, 'ি').replace(/ূ/g, 'ু').replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); });
+  s = s.replace(/(\d)[^a-z0-9\u0980-\u09ff]+(?=\d)/g, '$1|');   // 11.5 → 11|5 (১১ নম্বর হিসেবে মেলে)
+  return s.replace(/[^a-z0-9|\u0980-\u09ff]+/g, '');
+}
+// t-এ k আছে কি — অঙ্কের সীমানা মেনে (mirpur1 শব্দ mirpur10-এ মেলে না)
+function areaHas(t, k) {
+  if (!k) return false;
+  var dEnd = /\d$/.test(k), dStart = /^\d/.test(k), i = t.indexOf(k);
+  while (i !== -1) {
+    if ((!dEnd || !/\d/.test(t.charAt(i + k.length))) && (!dStart || !/\d/.test(t.charAt(i - 1)))) return true;
+    i = t.indexOf(k, i + 1);
+  }
+  return false;
+}
+var AREA_C = null;
+function areaRules() {
+  var src = ((S.boot.settings || {}).areas || []).length ? S.boot.settings.areas.map(function (x) { return [x.name, x.keys]; }) : AREA_SEED;
+  var sig = JSON.stringify(src);
+  if (AREA_C && AREA_C.sig === sig) return AREA_C;
+  AREA_C = { sig: sig, memo: {}, list: src.map(function (r) {
+    return { name: r[0], keys: String(r[1] || '').split(/[,،\n]+/).map(function (k) { return k.split('+').map(areaNorm).filter(Boolean); }).filter(function (p) { return p.length; }) };
+  }) };
+  return AREA_C;
+}
+// ঠিকানা → এলাকার নাম ('' = চেনা যায়নি)
+function areaOf(addr) {
+  var C = areaRules(), raw = String(addr || '');
+  if (raw in C.memo) return C.memo[raw];
+  var t = areaNorm(raw), out = '';
+  if (t) for (var i = 0; i < C.list.length && !out; i++) {
+    if (C.list[i].keys.some(function (parts) { return parts.every(function (k) { return areaHas(t, k); }); })) out = C.list[i].name;
+  }
+  return (C.memo[raw] = out);
+}
+var AREA_NONE = '?';
+function areaGroups(A) {
+  var cnt = {}, none = 0;
+  A.forEach(function (a) { if (a.test) return; var k = areaOf(a.addr); if (k) cnt[k] = (cnt[k] || 0) + 1; else none++; });
+  var out = areaRules().list.filter(function (r) { return cnt[r.name]; }).map(function (r) { return { k: r.name, name: r.name, n: cnt[r.name] }; });
+  if (none) out.push({ k: AREA_NONE, name: 'চেনা যায়নি', n: none });
+  return out;
+}
+// এলাকার তালিকা সাজানো — প্রতি লাইনে "এলাকা: শব্দ, শব্দ, …"; ওপরের লাইন আগে মেলে
+function areaEdit() {
+  var src = ((S.boot.settings || {}).areas || []).length ? S.boot.settings.areas.map(function (x) { return [x.name, x.keys]; }) : AREA_SEED;
+  modal('<div class="md" style="width:min(760px,96%)"><h3 style="margin:0 0 6px">📍 এলাকার তালিকা</h3>' +
+    '<div class="tiny" style="margin-bottom:10px;line-height:1.7">প্রতি লাইনে: <b>এলাকার নাম: শব্দ, শব্দ, …</b> — ঠিকানায় এর কোনো শব্দ থাকলে প্রার্থী সেই এলাকায় পড়বেন। বাংলা-ইংরেজি যেকোনো বানান লিখুন; ফাঁক, দাঁড়ি, হাইফেন ধরা হয় না (Mirpur-10 = mirpur10)। ' +
+    '<b>ওপরের লাইন আগে মেলে</b> — তাই ছোট এলাকা ওপরে, বড়টা ("মিরপুর (অন্যান্য)") নিচে। দুটো শব্দ একসাথে লাগলে + দিন (যেমন road+uttara)।</div>' +
+    '<textarea class="in" id="arTx" rows="16" style="font-size:13px;line-height:1.6"></textarea>' +
+    '<div class="tiny" id="arInfo" style="margin-top:6px"></div>' +
+    '<div class="btns" style="justify-content:space-between;margin-top:12px"><button class="btn ghost" onclick="$(\'arTx\').value=AREA_SEED.map(function(r){return r[0]+\': \'+r[1]}).join(\'\\n\');arCheck()">শুরুর তালিকায় ফেরত</button>' +
+    '<span><button class="btn" onclick="closeLayer()">বন্ধ</button> <button class="btn pri" onclick="areaSave(this)">সেভ</button></span></div></div>');
+  $('arTx').value = src.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n');
+  $('arTx').oninput = arCheck; arCheck();
+}
+function arParse() {
+  return $('arTx').value.split('\n').map(function (l) { var i = l.indexOf(':'); return i > 0 ? { name: l.slice(0, i).trim(), keys: l.slice(i + 1).trim() } : null; }).filter(function (x) { return x && x.name && x.keys; });
+}
+function arCheck() {
+  var L = arParse(), keep = S.boot.settings.areas; S.boot.settings.areas = L;
+  var A = (S.boot.applicants || []).filter(function (a) { return !a.test; }), none = A.filter(function (a) { return !areaOf(a.addr); }).length;
+  S.boot.settings.areas = keep;
+  $('arInfo').innerHTML = N(L.length) + 'টা এলাকা · ' + N(A.length - none) + ' জনের এলাকা চেনা গেছে, ' + N(none) + ' জনের যায়নি' + (none ? ' (প্রার্থী পাতায় "চেনা যায়নি" বেছে দেখুন কী লেখা)' : '');
+}
+function areaSave(btn) {
+  var L = arParse();
+  if (!L.length) return toast('অন্তত একটা লাইন দিন');
+  busy(btn, callServer('apiSaveSettings', [{ areas: L }])).then(function (r) { S.boot.settings = r.settings; AREA_C = null; closeLayer(); render(); toast('এলাকার তালিকা সেভ হয়েছে'); });
+}
+
 // নম্বর কপি — টিক দেওয়া থাকলে তাঁদের, নইলে তালিকায় যাঁরা দেখাচ্ছেন (৩০০-র বেশি হলেও সবাই); একই নম্বর একবার
 var PHF = 'line';
 function phoneList() {
@@ -1270,9 +1393,9 @@ function bulkDo(btn, action) {
 function bulkCsv() {
   var keys = selKeys(), set = {}; keys.forEach(function (k) { set[k] = 1; });
   var L = (S.boot.applicants || []).filter(function (a) { return set[rowKey(a)]; });
-  var head = ['রোল', 'নাম', 'নাম (ইংরেজি)', 'মোবাইল', 'শ্রেণি', 'বিষয়', 'প্রতিষ্ঠান', 'অবস্থা', 'সমস্যা', 'জমার সময়', 'ইমেইল', 'SMS'];
+  var head = ['রোল', 'নাম', 'নাম (ইংরেজি)', 'মোবাইল', 'শ্রেণি', 'বিষয়', 'প্রতিষ্ঠান', 'ঠিকানা', 'এলাকা', 'শিফট', 'অবস্থা', 'সমস্যা', 'জমার সময়', 'ইমেইল', 'SMS'];
   var rows = L.map(function (a) {
-    return [a.roll, a.nameBn, a.nameEn, a.mobile, a.cls, a.subject, a.institution, (ST[a.status] || [a.status])[0], a.problems, dtx(a.submittedAt),
+    return [a.roll, a.nameBn, a.nameEn, a.mobile, a.cls, a.subject, a.institution, a.addr, areaOf(a.addr), shiftName(a.sh), (ST[a.status] || [a.status])[0], a.problems, dtx(a.submittedAt),
             a.mail === 1 ? 'গেছে' : a.mail === 0 ? 'বাকি' : 'নেই', a.smsApprove ? 'গেছে' : 'বাকি'];
   });
   var csv = [head].concat(rows).map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
@@ -1286,12 +1409,15 @@ function after_applicants() {
   $('ares').onchange = function () { S.af.res = this.value; drawList(); };
   $('ainst').onchange = function () { S.af.inst = this.value; drawList(); };
   $('ainq').oninput = function () { S.af.instq = this.value; drawList(); };
+  $('aarea').onchange = function () { S.af.area = this.value; drawList(); };
+  $('aaddr').oninput = function () { S.af.addrq = this.value; drawList(); };
+  if ($('ashift')) $('ashift').onchange = function () { S.af.shift = this.value; drawList(); };
   $('selAll').onchange = function () { var on = this.checked; S.sel = S.sel || {}; visibleList().slice(0, 300).forEach(function (a) { S.sel[rowKey(a)] = on; }); drawList(); };
   drawList();
 }
 function drawList() {
   var L = visibleList(), mb = document.querySelector('.mfbtn');
-  if (mb) { var nf = [S.af.cls, S.af.subj, S.af.res, S.af.inst, S.af.instq].filter(function (x) { return x; }).length; mb.classList.toggle('on', !!nf); mb.innerHTML = icon('set') + 'ছাঁকনি' + (nf ? ' · ' + N(nf) : ''); }
+  if (mb) { var nf = afCount(); mb.classList.toggle('on', !!nf); mb.innerHTML = icon('set') + 'ছাঁকনি' + (nf ? ' · ' + N(nf) : ''); }
   if ($('visCnt')) $('visCnt').textContent = 'তালিকায় ' + N(L.length) + 'জন';
   var more = L.length > 300;
   S.sel = S.sel || {};
@@ -1300,7 +1426,7 @@ function drawList() {
     return '<div class="row' + (S.sel[k] ? ' picked' : '') + '" onclick="openApplicant(\'' + esc(k) + '\')">' +
       '<label class="ck" onclick="event.stopPropagation()"><input type="checkbox"' + (S.sel[k] ? ' checked' : '') + ' onchange="toggleSel(\'' + esc(k) + '\',this.checked);this.closest(\'.row\').classList.toggle(\'picked\',this.checked)"></label>' +
       '<span class="rl">' + (a.roll ? N(a.roll) : '—') + '</span>' +
-      '<div class="nm"><b>' + esc(a.nameBn || a.nameEn || '(নাম নেই)') + '</b><small>' + esc(a.cls) + ' · ' + esc(a.subject) + ' · ' + N(a.mobile) + (a.problems ? ' · ⚠ ' + esc(a.problems) : '') + '</small></div><span class="rch">' +
+      '<div class="nm"><b>' + esc(a.nameBn || a.nameEn || '(নাম নেই)') + '</b><small>' + esc(a.cls) + ' · ' + esc(a.subject) + ' · ' + N(a.mobile) + (areaOf(a.addr) ? ' · 📍 ' + esc(areaOf(a.addr)) : '') + (a.sh ? ' · ' + esc(shiftName(a.sh)) + (a.shOwn ? '*' : '') : '') + (a.problems ? ' · ⚠ ' + esc(a.problems) : '') + '</small></div><span class="rch">' +
       (a.status === 'approved' ? (a.mail === 1 ? '<span class="chip ok" title="রোল ও প্রবেশপত্রের ইমেইল গেছে">ইমেইল গেছে</span>' : a.mail === 0 ? '<span class="chip warn" title="ইমেইল এখনো যায়নি — দৈনিক সীমা শেষ হলে পরদিন নিজে যাবে">ইমেইল বাকি</span>' : '<span class="chip">ইমেইল নেই</span>') +
         (a.smsApprove ? ' <span class="chip ok">SMS গেছে</span>' : ' <span class="chip" title="SMS জমা আছে — SMS পাতা থেকে পাঠানো যাবে">SMS বাকি</span>') : '') +
       (a.test ? '<span class="chip info">🧪 টেস্ট</span> ' : '') + (/সন্দেহজনক/.test(a.problems || '') ? '<span class="chip bad" title="আজেবাজে বা অশালীন লেখা — দেখে অনুমোদন বা বাতিল করুন">🚩 সন্দেহজনক</span> ' : '') + '<span class="chip ' + st[1] + '">' + st[0] + '</span></span></div>';
@@ -1337,6 +1463,7 @@ function drawApplicant(a) {
   if (ed) acts.push('<button class="btn" onclick="editApplicant()">' + icon('edit') + 'সংশোধন</button>');
   if (ed && a.status !== 'cancelled') acts.push('<button class="btn bad" onclick="doCancel(\'' + esc(a.roll || a.responseId) + '\')">' + icon('x') + 'বাতিল</button>');
   if (S.boot.me.owner) acts.push('<button class="btn" onclick="doTest(this,\'' + esc(a.roll || a.responseId) + '\',' + !a.isTest + ')">🧪 ' + (a.isTest ? 'টেস্ট চিহ্ন তুলুন' : 'টেস্ট আবেদন হিসেবে চিহ্নিত করুন') + '</button>');
+  if (a.status === 'approved' && shiftList().length && can('seat') && canSec()) acts.push('<button class="btn" onclick="shiftPerson()">🕘 শিফট বদল</button>');
   if (ed && a.status === 'cancelled') acts.push('<button class="btn" onclick="doRestore(this,\'' + esc(a.roll || a.responseId) + '\')">' + icon('renew') + 'ফেরাও</button>');
   if (acts.length) h += '<div class="btns" style="margin-bottom:14px">' + acts.join('') + '</div>';
   var kv = [['নাম (ইংরেজি)', a.nameEn], ['মোবাইল', N(a.mobile), a.mobile], ['বিকল্প মোবাইল', N(a.mobile2), a.mobile2], ['ইমেইল', a.email], ['ঠিকানা', a.address],
@@ -1344,6 +1471,8 @@ function drawApplicant(a) {
             ['অভিজ্ঞতা', a.experience], ['কীভাবে জানলেন', a.source], ['জমার সময়', dtx(a.submittedAt)], ['অনুমোদন', dtx(a.approvedAt)], ['নোট', a.note],
             ['শেষ বদল', a.updatedBy ? dtx(a.updatedAt) + ' · ' + a.updatedBy : '']];
   if (a.seatText) kv.splice(0, 0, ['আসন', a.seatText]);
+  if (a.shift) kv.splice(0, 0, ['লিখিত পরীক্ষার শিফট', a.shift.name + (a.shiftOwn ? ' (আলাদা করে দেওয়া)' : '')]);
+  if (areaOf(a.address)) kv.splice(kv.indexOf(kv.filter(function (x) { return x[0] === 'ঠিকানা'; })[0]) + 1, 0, ['এলাকা', '📍 ' + areaOf(a.address)]);
   var ex = {}; try { ex = JSON.parse(a.extra || '{}') || {}; } catch (e) {}
   Object.keys(ex).forEach(function (k) { if (ex[k]) kv.push([k, ex[k]]); });
   h += '<dl class="kv">' + kv.filter(function (x) { return x[1]; }).map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + (x[2] ? ' <a class="call" href="tel:' + esc(String(x[2]).replace(/[^\d+]/g, '')) + '">📞 কল</a>' : '') + '</dd>'; }).join('') + '</dl>';
@@ -1352,7 +1481,7 @@ function drawApplicant(a) {
 function applyRow(a) {
   var L = S.boot.applicants || [];
   for (var i = 0; i < L.length; i++) if ((a.roll && L[i].roll === a.roll) || L[i].rid === a.responseId) {
-    L[i] = { roll: a.roll, status: a.status, problems: a.problems, submittedAt: a.submittedAt, nameBn: a.nameBn, nameEn: a.nameEn, mobile: a.mobile, cls: a.cls, subject: a.subject, institution: a.institution, smsApprove: a.smsApprove ? 1 : 0, rid: a.responseId, mail: a.emailApprove ? 1 : (a.email ? 0 : -1) };
+    L[i] = { addr: a.address || '', sh: a.shift ? a.shift.id : '', shOwn: a.shiftOwn ? 1 : 0, roll: a.roll, status: a.status, problems: a.problems, submittedAt: a.submittedAt, nameBn: a.nameBn, nameEn: a.nameEn, mobile: a.mobile, cls: a.cls, subject: a.subject, institution: a.institution, smsApprove: a.smsApprove ? 1 : 0, rid: a.responseId, mail: a.emailApprove ? 1 : (a.email ? 0 : -1) };
   }
 }
 function after(a) { drawApplicant(a); applyRow(a); if (S.page === 'applicants') drawList(); reload(); }
@@ -1598,7 +1727,12 @@ var SET_F = [
 function page_settings() {
   if (!canSec()) return '<div class="ph"><h2>সেটিংস</h2></div>' + lockCard('তারিখ, সময়, কেন্দ্র, প্রবেশপত্র ও নিয়মাবলি') + (S.boot.me.scope ? '' : driveCard());
   var s = S.boot.settings, h = '<div class="ph"><h2>সেটিংস</h2><span class="sp"></span><button class="btn pri" id="setSave">সেভ</button></div>';
+  // শিফট থাকলে পরীক্ষার তারিখ-সময় আসে শিফট থেকে (আসন বিন্যাস পাতা) — এখানে দুই রকম সময় যেন না থাকে
+  var SHL = shiftList(), EXK = { examDate: 1, examStart: 1, examEnd: 1 };
   h += '<div class="card"><h3>' + icon('log') + 'তারিখ ও সময়</h3><div class="grid g2">' + SET_F.map(function (f) {
+    if (SHL.length && EXK[f[0]]) return f[0] !== 'examDate' ? '' : '<div class="fld"><label>লিখিত পরীক্ষা — ' + N(SHL.length) + 'টা শিফটে</label><div class="note" style="line-height:1.7">' +
+      SHL.map(function (x) { return '<b>' + esc(x.name) + '</b> — ' + ymdBn(x.date) + ', ' + esc(shTime(x.start)) + (x.end ? ' – ' + esc(shTime(x.end)) : ''); }).join('<br>') +
+      '<div class="tiny" style="margin-top:4px">তারিখ-সময় বদলাতে: <a href="#" onclick="go(\'seat\');return false">আসন বিন্যাস → লিখিত পরীক্ষার শিফট</a></div></div></div>';
     return '<div class="fld"><label>' + f[1] + '</label><input class="in" type="' + f[2] + '" id="s_' + f[0] + '" value="' + esc(s[f[0]]) + '"></div>';
   }).join('') + '</div><div class="tiny">তারিখ বদলালে ফর্মের বিজ্ঞপ্তি, প্রবেশপত্র আর SMS-এ নিজে বদলে যাবে।</div></div>';
   h += '<div class="card"><h3>' + icon('id') + 'প্রবেশপত্র</h3>' +
@@ -1652,7 +1786,7 @@ function addRule() { S.rules.push(''); drawRules(); }
 function mvRule(i, d) { var j = i + d; if (j < 0 || j >= S.rules.length) return; var t = S.rules[i]; S.rules[i] = S.rules[j]; S.rules[j] = t; drawRules(); }
 function saveSettings() {
   var s = S.boot.settings, p = {};
-  SET_F.forEach(function (f) { p[f[0]] = $('s_' + f[0]).value; });
+  SET_F.forEach(function (f) { if ($('s_' + f[0])) p[f[0]] = $('s_' + f[0]).value; });
   ['examTitle', 'orgNames', 'address', 'phones', 'venue', 'mapUrl', 'helpline'].forEach(function (k) { p[k] = $('s_' + k).value.trim(); });
   p.links = { web: $('l_web').value.trim(), fb: $('l_fb').value.trim(), yt: $('l_yt').value.trim(), wa: $('l_wa').value.trim() };
   p.rules = S.rules.map(function (r) { return r.trim(); }).filter(Boolean);
@@ -1677,19 +1811,19 @@ var SMS_KIND = { approve: 'অনুমোদন (রোল + প্রবেশ
 function sampleFill(t) {
   var s = S.boot.settings;
   return String(t || '').replace(/\{রোল\}/g, '৭১০৪৮৩').replace(/\{নাম\}/g, 'তাসনিম জাহান').replace(/\{লিংক\}/g, S.boot.site + '/a/#Ab3dE5fG7hJ9')
-    .replace(/\{তারিখ\}/g, ymdBn(s.examDate) + 'ইং').replace(/\{সময়\}/g, 'বিকাল ৪:০০টা – ৫:০০টা').replace(/\{শ্রেণি\}/g, '৯ম-১০ম').replace(/\{বিষয়\}/g, 'গণিত');
+    .replace(/\{তারিখ\}/g, ymdBn(s.examDate) + 'ইং').replace(/\{সময়\}/g, 'বিকাল ৪:০০টা – ৫:০০টা').replace(/\{শ্রেণি\}/g, '৯ম-১০ম').replace(/\{বিষয়\}/g, 'গণিত').replace(/\{শিফট\}/g, '২য় শিফট');
 }
 function page_sms() {
   var s = S.boot.settings, h = '<div class="ph"><h2>SMS</h2></div>';
   h += queueCard();
   if (!canSec()) return h + lockCard('SMS ও ইমেইলের লেখা, গেটওয়ে, পাঠানোর ধরন ও পরীক্ষা SMS') + smsLogCard();
-  h += '<div class="card"><h3>' + icon('sms') + 'বার্তার লেখা</h3><div class="tiny" style="margin-bottom:10px">ঘর: {রোল} {নাম} {লিংক} {তারিখ} {সময়} {শ্রেণি} {বিষয়} — বাংলা SMS-এ ৭০ অক্ষরে এক ভাগ; ভাগ যত কম, খরচ তত কম।</div>' +
+  h += '<div class="card"><h3>' + icon('sms') + 'বার্তার লেখা</h3><div class="tiny" style="margin-bottom:10px">ঘর: {রোল} {নাম} {লিংক} {তারিখ} {সময়} {শিফট} {শ্রেণি} {বিষয়} — বাংলা SMS-এ ৭০ অক্ষরে এক ভাগ; ভাগ যত কম, খরচ তত কম।</div>' +
     ['approve', 'problem', 'update'].map(function (k) {
       return '<div class="fld"><label>' + SMS_KIND[k] + (k !== 'update' ? ' &nbsp;' + sw('on_' + k, (s.smsOn || {})[k]) : '') + '</label><textarea class="in" id="tp_' + k + '" rows="3" oninput="partsOf(\'' + k + '\')">' + esc((s.smsTpl || {})[k]) + '</textarea><div class="parts" id="pp_' + k + '"></div></div>';
     }).join('') + '<button class="btn pri" onclick="saveSmsTexts(this)">সেভ</button></div>';
   var et = s.emailTpl || {}, eo = s.emailOn || {};
   h += '<div class="card"><h3>' + icon('send') + 'ইমেইল<span class="sp"></span><span class="chip ok">নিজে নিজে যায়</span></h3>' +
-    '<div class="tiny" style="margin-bottom:10px">প্রার্থী ফর্মে যে গুগল ইমেইলে সাইন-ইন করেন, সেখানে যায় — IP-র কোনো বাধা নেই, তাই অনুমোদনের সঙ্গে সঙ্গে নিজে যায় ("আমার আবেদন খুলুন" বোতামসহ — সেখান থেকে প্রবেশপত্র)। Gmail-এর সীমা দিনে প্রায় ১০০টা; বেশি হলে বাকিগুলো পরদিন নিজে যায়। ঘর: {নাম} {রোল} {শ্রেণি} {বিষয়} {তারিখ} {সময়} {কেন্দ্র} {আমার আবেদনের লিংক} {আমার আবেদন বোতাম} — শেষেরটা লেখার ভেতরে "আমার আবেদন" বোতাম বসায় (প্রার্থীর নিজের লিংক, লগইন ছাড়া খোলে), তখন নিচে আলাদা বোতাম থাকে না।</div>' +
+    '<div class="tiny" style="margin-bottom:10px">প্রার্থী ফর্মে যে গুগল ইমেইলে সাইন-ইন করেন, সেখানে যায় — IP-র কোনো বাধা নেই, তাই অনুমোদনের সঙ্গে সঙ্গে নিজে যায় ("আমার আবেদন খুলুন" বোতামসহ — সেখান থেকে প্রবেশপত্র)। Gmail-এর সীমা দিনে প্রায় ১০০টা; বেশি হলে বাকিগুলো পরদিন নিজে যায়। ঘর: {নাম} {রোল} {শ্রেণি} {বিষয়} {তারিখ} {সময়} {শিফট} {কেন্দ্র} {আমার আবেদনের লিংক} {আমার আবেদন বোতাম} — শেষেরটা লেখার ভেতরে "আমার আবেদন" বোতাম বসায় (প্রার্থীর নিজের লিংক, লগইন ছাড়া খোলে), তখন নিচে আলাদা বোতাম থাকে না।</div>' +
     '<div class="fld">' + sw('em_ap', eo.approve, 'অনুমোদনের ইমেইল (রোল + আমার আবেদন)') + '</div>' + fld('em_aps', 'বিষয় (Subject)', et.approveSubject) + fld('em_apb', 'লেখা', et.approve, true) +
     '<div class="fld">' + sw('em_pr', eo.problem, 'আবেদনে সমস্যার ইমেইল') + '</div>' + fld('em_prs', 'বিষয় (Subject)', et.problemSubject) + fld('em_prb', 'লেখা', et.problem, true) +
     '<div class="fld">' + sw('em_rm', eo.remind, 'পরীক্ষার আগে মনে করানোর ইমেইল (আমার আবেদনের বোতামসহ)') + '</div>' +
@@ -2051,9 +2185,9 @@ function qeAdd(afterId) {
 var SE = { st: null, edit: null };
 
 function page_seat() {
-  return '<div class="ph"><h2>আসন বিন্যাস</h2><span class="sp"></span><button class="btn sm" onclick="seLoad(this)">' + icon('renew') + 'হালনাগাদ</button></div><div id="seBox"><div class="loading"><span class="spin"></span></div></div>';
+  return '<div class="ph"><h2>আসন বিন্যাস</h2><span class="sp"></span><button class="btn sm" onclick="seLoad(this);shLoad()">' + icon('renew') + 'হালনাগাদ</button></div><div id="shBox">' + (SHF.st ? '' : '<div class="loading"><span class="spin"></span></div>') + '</div><div id="seBox"><div class="loading"><span class="spin"></span></div></div>';
 }
-function after_seat() { if (SE.st) seDraw(); seLoad(); }
+function after_seat() { if (SE.st) seDraw(); if (SHF.st) shDraw(); seLoad(); shLoad(); }
 function seLoad(btn) {
   var p = callServer('apiSeatState');
   (btn ? busy(btn, p) : p).then(function (st) { SE.st = st; SE.edit = null; seDraw(); }, function (e) { authFail(e); if ($('seBox')) $('seBox').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
@@ -2063,23 +2197,31 @@ function seDraw() {
   var st = SE.st, R = seRooms(), h = '';
   var cap = R.reduce(function (t, r) { return t + (r.rows || 0) * (r.benches || 0) * (r.perBench || 0); }, 0);
   var dirty = JSON.stringify(R.map(seClean)) !== JSON.stringify(st.rooms.map(seClean));
+  var SH = st.shifts || [], on = SH.length > 0;
+  // আসনের ঘাটতি: প্রতি শিফটে কক্ষের আসনের চেয়ে বেশি প্রার্থী + শিফট না পাওয়া প্রার্থী
+  var short = on ? SH.reduce(function (t, x) { return t + Math.max(0, x.approved - cap); }, st.noShift || 0) : Math.max(0, st.approved - cap);
   // সারাংশ
   h += '<div class="stats">' +
     '<div class="stat acc"><small>অনুমোদিত প্রার্থী</small><b>' + N(st.approved) + '</b></div>' +
-    '<div class="stat"><small>মোট আসন</small><b>' + N(cap) + '</b></div>' +
+    '<div class="stat"><small>' + (on ? 'প্রতি শিফটে আসন' : 'মোট আসন') + '</small><b>' + N(cap) + '</b>' + (on ? '<div class="tiny">× ' + N(SH.length) + ' শিফট = ' + N(cap * SH.length) + '</div>' : '') + '</div>' +
     '<div class="stat ok"><small>বসানো হয়েছে</small><b>' + N(st.seated) + '</b></div>' +
     '<div class="stat ' + (st.unseated ? 'warn' : '') + '"><small>আসন বাকি</small><b>' + N(st.unseated) + '</b></div></div>';
-  if (cap < st.approved) h += '<div class="note bad" style="margin-bottom:12px">⚠️ আসন ' + N(st.approved - cap) + 'টি কম — কক্ষ যোগ করুন বা বেঞ্চ বাড়ান।</div>';
+  if (on) h += '<div class="btns" style="margin-bottom:12px">' + SH.map(function (x) {
+    var full = x.approved && x.seated >= x.approved;
+    return '<span class="chip ' + (x.approved > cap ? 'bad' : full ? 'ok' : 'warn') + '">' + esc(x.name) + ' · ' + ymdBn(x.date) + ' · বসানো ' + N(x.seated) + '/' + N(x.approved) + '</span>';
+  }).join('') + (st.noShift ? '<span class="chip bad">শিফট নেই ' + N(st.noShift) + ' জন</span>' : '') + '</div>';
+  if (short) h += '<div class="note bad" style="margin-bottom:12px">⚠️ ' + N(short) + ' জনের আসন হবে না — ' +
+    (on ? (st.noShift ? N(st.noShift) + ' জন কোনো শিফটে নেই; ' : '') + 'কোনো শিফটে কক্ষের আসনের চেয়ে বেশি প্রার্থী হলে ওপরে শিফটের ভাগ বদলান, শিফট বাড়ান বা কক্ষ যোগ করুন।' : 'কক্ষ যোগ করুন, বেঞ্চ বাড়ান, অথবা ওপরে শিফট করুন।') + '</div>';
   // কক্ষের তালিকা
   h += '<div class="card"><h3>' + icon('home') + 'কক্ষ<span class="sp"></span><button class="btn sm" onclick="seAdd()">' + icon('plus') + 'কক্ষ যোগ</button></h3>';
   if (!R.length) h += '<div class="empty">' + icon('home') + 'এখনো কোনো কক্ষ নেই — "কক্ষ যোগ" চাপুন।</div>';
-  else h += '<div class="tw"><table class="t rm"><tr><th>তলা</th><th>কক্ষ</th><th>সারি</th><th>সারিতে বেঞ্চ</th><th>বেঞ্চে কয়জন</th><th style="text-align:right">আসন</th><th style="text-align:right">বসানো</th><th></th></tr>' +
+  else h += '<div class="tw"><table class="t rm"><tr><th>তলা</th><th>কক্ষ</th><th>সারি</th><th>সারিতে বেঞ্চ</th><th>বেঞ্চে কয়জন</th><th style="text-align:right">আসন</th><th style="text-align:right">' + (on ? 'বসানো (' + SH.map(function (x, i) { return N(i + 1); }).join(' · ') + ' শিফট)' : 'বসানো') + '</th><th></th></tr>' +
     R.map(function (r, i) {
       var c = (r.rows || 0) * (r.benches || 0) * (r.perBench || 0);
       return '<tr><td><input class="in" value="' + esc(r.floor) + '" placeholder="যেমন ৩য়" oninput="SE.edit[' + i + '].floor=this.value" onchange="seDraw()"></td>' +
         '<td><input class="in" value="' + esc(r.name) + '" placeholder="যেমন ৩০২" oninput="SE.edit[' + i + '].name=this.value" onchange="seDraw()"></td>' +
         ['rows', 'benches', 'perBench'].map(function (k) { return '<td><input class="in" type="number" min="1" value="' + esc(r[k]) + '" onchange="SE.edit[' + i + '].' + k + '=+this.value;seDraw()"></td>'; }).join('') +
-        '<td style="text-align:right;font-weight:700">' + N(c) + '</td><td style="text-align:right">' + N(r.used || 0) + '</td>' +
+        '<td style="text-align:right;font-weight:700">' + N(c) + '</td><td style="text-align:right;white-space:nowrap">' + (on ? SH.map(function (x) { var u = ((r.sh || {})[x.id] || {}).used || 0; return '<span title="' + esc(x.name) + '">' + N(u) + '</span>'; }).join(' · ') : N(r.used || 0)) + '</td>' +
         '<td style="white-space:nowrap"><button class="btn sm ghost" onclick="seMv(' + i + ',-1)">' + icon('up') + '</button><button class="btn sm ghost" onclick="seMv(' + i + ',1)">' + icon('down') + '</button>' +
         (r.used ? '' : '<button class="btn sm ghost" onclick="SE.edit.splice(' + i + ',1);seDraw()">' + icon('trash') + '</button>') + '</td></tr>';
     }).join('') + '</table></div>';
@@ -2088,7 +2230,7 @@ function seDraw() {
   // বসানো ও চূড়ান্ত
   h += '<div class="card"><h3>' + icon('users') + 'প্রার্থী বসানো<span class="sp"></span>' + (st.locked ? '<span class="chip ok">🔒 চূড়ান্ত</span>' : '<span class="chip warn">খসড়া</span>') + '</h3>';
   h += '<div class="muted" style="margin-bottom:12px;line-height:1.7">"সাজাও" চাপলে সব অনুমোদিত প্রার্থী কক্ষে বসবেন — পাশাপাশি দুজন যতটা সম্ভব আলাদা শ্রেণি-বিষয়ের। ' +
-    'চূড়ান্ত করলে প্রার্থীরা প্রবেশপত্রের পাতায় নিজের <b>তলা ও কক্ষ</b> দেখবেন (বেঞ্চ নয়)। চূড়ান্তের পরে নতুন অনুমোদিতদের "বাকিদের বসাও" দিয়ে খালি আসনে বসান।</div><div class="btns">';
+    (on ? 'প্রতিটা শিফটে একই কক্ষগুলো আবার ভরে — প্রত্যেকে নিজের শিফটের কক্ষে বসেন। ' : '') + 'চূড়ান্ত করলে প্রার্থীরা প্রবেশপত্রের পাতায় নিজের <b>তলা ও কক্ষ</b> দেখবেন (বেঞ্চ নয়)। চূড়ান্তের পরে নতুন অনুমোদিতদের "বাকিদের বসাও" দিয়ে খালি আসনে বসান।</div><div class="btns">';
   if (!st.locked) h += '<button class="btn gold" onclick="seGen(this)"' + (dirty ? ' disabled title="আগে কক্ষের তালিকা সেভ করুন"' : '') + '>' + icon('renew') + (st.seated ? 'আবার সাজাও' : 'সাজাও') + '</button>' +
     '<button class="btn ok" onclick="seLock(this,true)"' + (st.seated ? '' : ' disabled') + '>' + icon('lock') + 'চূড়ান্ত করো</button>';
   else h += '<button class="btn" onclick="seFill(this)"' + (st.unseated ? '' : ' disabled') + '>' + icon('plus') + 'বাকিদের বসাও' + (st.unseated ? ' (' + N(st.unseated) + ')' : '') + '</button>' +
@@ -2102,18 +2244,22 @@ function seDraw() {
     '<button class="btn" onclick="sePrint(this,\'qcount\')">প্রশ্নের হিসাব</button></div>' +
     '<div class="tiny" style="margin-top:8px">নতুন জানালায় খুলবে — সেখান থেকে প্রিন্ট বা "Save as PDF"।' + (st.locked ? '' : ' ⚠️ আসন এখনো চূড়ান্ত নয় — ছাপার আগে চূড়ান্ত করে নিন।') + '</div></div>';
   // কক্ষভিত্তিক বিষয়
-  if (st.seated) h += '<div class="card"><h3>' + icon('book') + 'কোন কক্ষে কোন বিষয়</h3><div class="tw"><table class="t stk"><tr><th>কক্ষ</th><th>প্রার্থী</th><th>শ্রেণি-বিষয়</th></tr>' +
-    st.rooms.filter(function (r) { return r.used; }).map(function (r) {
-      return '<tr><td style="white-space:nowrap"><b>' + esc((r.floor ? r.floor + ' তলা, ' : '') + r.name) + '</b></td><td>' + N(r.used) + '</td><td class="tiny wide">' +
-        Object.keys(r.subj).sort().map(function (k) { return esc(k) + ' (' + N(r.subj[k]) + ')'; }).join(' · ') + '</td></tr>';
-    }).join('') + '</table></div></div>';
+  if (st.seated) h += '<div class="card"><h3>' + icon('book') + 'কোন কক্ষে কোন বিষয়</h3>' + (on ? SH : [{ id: '' }]).map(function (x) {
+    var L = st.rooms.map(function (r) { return { r: r, d: (r.sh || {})[x.id] || (on ? null : { used: r.used, subj: r.subj }) }; }).filter(function (y) { return y.d && y.d.used; });
+    if (!L.length) return on ? '<div class="tiny" style="margin:10px 0 4px"><b>' + esc(x.name) + '</b> — এখনো কেউ বসেননি</div>' : '';
+    return (on ? '<div style="margin:12px 0 6px;font-weight:700">' + esc(x.name) + ' <span class="tiny">' + ymdBn(x.date) + ' · ' + esc(shTime(x.start)) + '</span></div>' : '') +
+      '<div class="tw"><table class="t stk"><tr><th>কক্ষ</th><th>প্রার্থী</th><th>শ্রেণি-বিষয়</th></tr>' + L.map(function (y) {
+        return '<tr><td style="white-space:nowrap"><b>' + esc((y.r.floor ? y.r.floor + ' তলা, ' : '') + y.r.name) + '</b></td><td>' + N(y.d.used) + '</td><td class="tiny wide">' +
+          Object.keys(y.d.subj).sort().map(function (k) { return esc(k) + ' (' + N(y.d.subj[k]) + ')'; }).join(' · ') + '</td></tr>';
+      }).join('') + '</table></div>';
+  }).join('') + '</div>';
   $('seBox').innerHTML = h;
 }
 function seClean(r) { return [r.id || '', String(r.floor || ''), String(r.name || ''), +r.rows || 0, +r.benches || 0, +r.perBench || 0]; }
 function seAdd() { seRooms().push({ floor: '', name: '', rows: 5, benches: 4, perBench: 2 }); seDraw(); }
 function seMv(i, d) { var R = seRooms(), j = i + d; if (j < 0 || j >= R.length) return; var t = R[i]; R[i] = R[j]; R[j] = t; seDraw(); }
 function seSaveRooms(btn) {
-  busy(btn, callServer('apiSaveRooms', [seRooms().map(function (r) { return { id: r.id, floor: r.floor, name: r.name, rows: r.rows, benches: r.benches, perBench: r.perBench }; })])).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast('সেভ হয়েছে'); });
+  busy(btn, callServer('apiSaveRooms', [seRooms().map(function (r) { return { id: r.id, floor: r.floor, name: r.name, rows: r.rows, benches: r.benches, perBench: r.perBench }; })])).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast('সেভ হয়েছে'); shLoad(); });
 }
 function seGen(btn) {
   var go = function () { busy(btn, callServer('apiSeatGenerate')).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast(N(st.seated) + ' জন বসানো হয়েছে' + (st.unseated ? ' · ' + N(st.unseated) + ' জনের আসন হয়নি' : '')); }); };
@@ -2141,37 +2287,42 @@ function sePrint(btn, kind) {
   if (!w) return toast('নতুন জানালা খোলা যায়নি — ব্রাউজারে পপ-আপ চালু করুন।');
   w.document.write('<p style="font-family:sans-serif;padding:20px">তৈরি হচ্ছে…</p>');
   busy(btn, callServer('apiSeatPlan')).then(function (p) {
-    var rooms = p.rooms.filter(function (r) { return r.list.length; }), body = '';
-    var head = function (r, t) { return '<div class="hd"><div><h1>' + esc(p.exam.title) + '</h1><h2>' + esc(t) + ' · ' + esc(p.exam.date) + ' · ' + esc(p.exam.time) + '</h2></div><div class="big">' + esc(seRoomName(r)) + '</div></div>'; };
-    if (kind === 'door') body = rooms.map(function (r) {
-      return '<div class="pg">' + head(r, 'দরজার তালিকা') + '<table><tr><th style="width:12mm">ক্রম</th><th style="width:26mm">রোল</th><th>নাম</th><th>শ্রেণি — বিষয়</th><th style="width:30mm">সারি · বেঞ্চ</th></tr>' +
-        r.list.map(function (a, i) { return '<tr><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td>' + esc(a.cls + ' — ' + a.subject) + '</td><td>' + seBn(a.row) + ' · ' + seBn(a.bench) + (r.perBench > 1 ? ' (' + seBn(a.pos) + ')' : '') + '</td></tr>'; }).join('') +
-        '</table><div class="ft"><span>মোট ' + seBn(r.list.length) + ' জন</span><span>' + esc(p.exam.org) + '</span></div></div>';
-    }).join('');
-    if (kind === 'attend') body = rooms.map(function (r) {
-      return '<div class="pg">' + head(r, 'হাজিরা-সইয়ের খাতা') + '<table><tr><th style="width:12mm">ক্রম</th><th style="width:24mm">রোল</th><th>নাম</th><th style="width:44mm">শ্রেণি — বিষয়</th><th style="width:40mm">পরীক্ষার্থীর সই</th></tr>' +
-        r.list.map(function (a, i) { return '<tr style="height:9mm"><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td style="font-size:9.5pt">' + esc(a.cls + ' — ' + a.subject) + '</td><td></td></tr>'; }).join('') +
-        '</table><div class="ft"><span>উপস্থিত: ______ · অনুপস্থিত: ______</span><span>কক্ষ পরিদর্শকের সই: ____________________</span></div></div>';
-    }).join('');
-    if (kind === 'sticker') {
-      var all = []; rooms.forEach(function (r) { r.list.forEach(function (a) { all.push({ a: a, r: r }); }); });
-      for (var i = 0; i < all.length; i += 24) {
-        body += '<div class="pg"><div class="st">' + all.slice(i, i + 24).map(function (x) {
-          return '<div class="sk"><div class="r">' + seBn(x.a.roll) + '</div><div class="n">' + esc(x.a.name) + '</div><div class="s">' + esc(x.a.cls + ' — ' + x.a.subject) + '</div><div class="s">' + esc(seRoomName(x.r)) + ' · সারি ' + seBn(x.a.row) + ', বেঞ্চ ' + seBn(x.a.bench) + '</div></div>';
-        }).join('') + '</div></div>';
+    var P = (p.plans || [{ shift: null, date: p.exam.date, time: p.exam.time, rooms: p.rooms }]).map(function (pl) { return { sh: pl.shift, date: pl.date, time: pl.time, rooms: pl.rooms.filter(function (r) { return r.list.length; }) }; }).filter(function (pl) { return pl.rooms.length; });
+    var body = '', shN = function (pl) { return pl.sh ? pl.sh.name + ' · ' : ''; };
+    var head = function (pl, r, t) { return '<div class="hd"><div><h1>' + esc(p.exam.title) + '</h1><h2>' + esc(t) + ' · ' + esc(shN(pl)) + esc(pl.date) + ' · ' + esc(pl.time) + '</h2></div><div class="big">' + esc(seRoomName(r)) + (pl.sh ? '<div style="font-size:11pt;font-weight:700;text-align:right">' + esc(pl.sh.name) + '</div>' : '') + '</div></div>'; };
+    P.forEach(function (pl) {
+      var rooms = pl.rooms;
+      if (kind === 'door') body += rooms.map(function (r) {
+        return '<div class="pg">' + head(pl, r, 'দরজার তালিকা') + '<table><tr><th style="width:12mm">ক্রম</th><th style="width:26mm">রোল</th><th>নাম</th><th>শ্রেণি — বিষয়</th><th style="width:30mm">সারি · বেঞ্চ</th></tr>' +
+          r.list.map(function (a, i) { return '<tr><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td>' + esc(a.cls + ' — ' + a.subject) + '</td><td>' + seBn(a.row) + ' · ' + seBn(a.bench) + (r.perBench > 1 ? ' (' + seBn(a.pos) + ')' : '') + '</td></tr>'; }).join('') +
+          '</table><div class="ft"><span>মোট ' + seBn(r.list.length) + ' জন</span><span>' + esc(p.exam.org) + '</span></div></div>';
+      }).join('');
+      if (kind === 'attend') body += rooms.map(function (r) {
+        return '<div class="pg">' + head(pl, r, 'হাজিরা-সইয়ের খাতা') + '<table><tr><th style="width:12mm">ক্রম</th><th style="width:24mm">রোল</th><th>নাম</th><th style="width:44mm">শ্রেণি — বিষয়</th><th style="width:40mm">পরীক্ষার্থীর সই</th></tr>' +
+          r.list.map(function (a, i) { return '<tr style="height:9mm"><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td style="font-size:9.5pt">' + esc(a.cls + ' — ' + a.subject) + '</td><td></td></tr>'; }).join('') +
+          '</table><div class="ft"><span>উপস্থিত: ______ · অনুপস্থিত: ______</span><span>কক্ষ পরিদর্শকের সই: ____________________</span></div></div>';
+      }).join('');
+      // স্টিকার: প্রতি শিফট নতুন পাতায় শুরু (বেঞ্চে শিফট ধরে লাগানো যায়)
+      if (kind === 'sticker') {
+        var all = []; rooms.forEach(function (r) { r.list.forEach(function (a) { all.push({ a: a, r: r }); }); });
+        for (var i = 0; i < all.length; i += 24) {
+          body += '<div class="pg"><div class="st">' + all.slice(i, i + 24).map(function (x) {
+            return '<div class="sk"><div class="r">' + seBn(x.a.roll) + '</div><div class="n">' + esc(x.a.name) + '</div><div class="s">' + esc(x.a.cls + ' — ' + x.a.subject) + '</div><div class="s">' + esc(shN(pl) + seRoomName(x.r)) + ' · সারি ' + seBn(x.a.row) + ', বেঞ্চ ' + seBn(x.a.bench) + '</div></div>';
+          }).join('') + '</div></div>';
+        }
       }
-    }
-    if (kind === 'qcount') {
-      var subs = {}; rooms.forEach(function (r) { r.list.forEach(function (a) { subs[a.cls + ' — ' + a.subject] = 1; }); });
-      var keys = Object.keys(subs).sort(), tot = {};
-      body = '<div class="pg"><div class="hd"><div><h1>' + esc(p.exam.title) + '</h1><h2>প্রশ্নপত্রের হিসাব · ' + esc(p.exam.date) + '</h2></div></div><table><tr><th>শ্রেণি — বিষয়</th>' +
-        rooms.map(function (r) { return '<th style="text-align:center">' + esc(r.name) + '</th>'; }).join('') + '<th style="text-align:center">মোট</th></tr>' +
-        keys.map(function (k) {
-          var sum = 0;
-          return '<tr><td>' + esc(k) + '</td>' + rooms.map(function (r) { var n = r.list.filter(function (a) { return a.cls + ' — ' + a.subject === k; }).length; sum += n; tot[r.id] = (tot[r.id] || 0) + n; return '<td style="text-align:center">' + (n ? seBn(n) : '–') + '</td>'; }).join('') + '<td style="text-align:center"><b>' + seBn(sum) + '</b></td></tr>';
-        }).join('') + '<tr class="tot"><td>মোট</td>' + rooms.map(function (r) { return '<td style="text-align:center">' + seBn(tot[r.id] || 0) + '</td>'; }).join('') +
-        '<td style="text-align:center">' + seBn(rooms.reduce(function (t, r) { return t + r.list.length; }, 0)) + '</td></tr></table><div class="ft"><span>প্রতিটা কক্ষে প্রশ্নপত্র এই সংখ্যায় পাঠান (দু-একটা বাড়তি রাখুন)</span><span>' + esc(p.exam.org) + '</span></div></div>';
-    }
+      if (kind === 'qcount') {
+        var subs = {}; rooms.forEach(function (r) { r.list.forEach(function (a) { subs[a.cls + ' — ' + a.subject] = 1; }); });
+        var keys = Object.keys(subs).sort(), tot = {};
+        body += '<div class="pg"><div class="hd"><div><h1>' + esc(p.exam.title) + '</h1><h2>প্রশ্নপত্রের হিসাব · ' + esc(shN(pl)) + esc(pl.date) + ' · ' + esc(pl.time) + '</h2></div></div><table><tr><th>শ্রেণি — বিষয়</th>' +
+          rooms.map(function (r) { return '<th style="text-align:center">' + esc(r.name) + '</th>'; }).join('') + '<th style="text-align:center">মোট</th></tr>' +
+          keys.map(function (k) {
+            var sum = 0;
+            return '<tr><td>' + esc(k) + '</td>' + rooms.map(function (r) { var n = r.list.filter(function (a) { return a.cls + ' — ' + a.subject === k; }).length; sum += n; tot[r.id] = (tot[r.id] || 0) + n; return '<td style="text-align:center">' + (n ? seBn(n) : '–') + '</td>'; }).join('') + '<td style="text-align:center"><b>' + seBn(sum) + '</b></td></tr>';
+          }).join('') + '<tr class="tot"><td>মোট</td>' + rooms.map(function (r) { return '<td style="text-align:center">' + seBn(tot[r.id] || 0) + '</td>'; }).join('') +
+          '<td style="text-align:center">' + seBn(rooms.reduce(function (t, r) { return t + r.list.length; }, 0)) + '</td></tr></table><div class="ft"><span>প্রতিটা কক্ষে প্রশ্নপত্র এই সংখ্যায় পাঠান (দু-একটা বাড়তি রাখুন)' + (pl.sh ? ' — শুধু ' + esc(pl.sh.name) + '-এর জন্য' : '') + '</span><span>' + esc(p.exam.org) + '</span></div></div>';
+      }
+    });
     if (!body) body = '<p>কোনো প্রার্থী বসানো নেই — আগে "সাজাও" দিন।</p>';
     w.document.open();
     w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>আসন — ' + ({ door: 'দরজার তালিকা', sticker: 'স্টিকার', attend: 'হাজিরা খাতা', qcount: 'প্রশ্নের হিসাব' }[kind]) + '</title>' +
@@ -2179,6 +2330,157 @@ function sePrint(btn, kind) {
       '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
     w.document.close();
   }, function () { try { w.close(); } catch (e) {} });
+}
+
+/* ═════════════ লিখিত পরীক্ষার শিফট (আসন বিন্যাস পাতার ওপরে) ═════════════
+ * শিফট: নাম, তারিখ, শুরু, শেষ। প্রতিটা শ্রেণি-বিষয়ের দল একটা শিফটে — এক প্রশ্নপত্র দুই শিফটে যায় না।
+ * "নিজে ভাগ করো": বড় দল আগে, যে শিফটে এখন কম প্রার্থী সেখানে — প্রতিটা শিফট কক্ষের আসনের মধ্যে রাখার চেষ্টা।
+ * একজনকে আলাদা শিফটে: প্রার্থীর জানালা → "শিফট বদল"। */
+var SHF = { st: null, edit: null };
+
+function shLoad() {
+  return callServer('apiShiftState').then(function (st) { SHF.st = st; SHF.edit = null; shDraw(); }, function (e) { authFail(e); if ($('shBox')) $('shBox').innerHTML = '<div class="note bad">' + esc(e.message) + '</div>'; });
+}
+function shEdit() {
+  if (!SHF.edit) SHF.edit = { shifts: JSON.parse(JSON.stringify(SHF.st.shifts || [])).map(function (x) { return { id: x.id, name: x.name, date: x.date, start: x.start, end: x.end || '' }; }), map: JSON.parse(JSON.stringify(SHF.st.map || {})) };
+  return SHF.edit;
+}
+function shDirty() {
+  if (!SHF.edit) return false;
+  var a = SHF.edit, b = SHF.st, clean = function (L) { return (L || []).map(function (x) { return [x.id || '', x.name || '', x.date || '', x.start || '', x.end || '']; }); };
+  return JSON.stringify(clean(a.shifts)) !== JSON.stringify(clean(b.shifts)) || JSON.stringify(shMapClean(a.map)) !== JSON.stringify(shMapClean(b.map));
+}
+function shMapClean(m) { var o = {}; Object.keys(m || {}).sort().forEach(function (k) { if (m[k]) o[k] = m[k]; }); return o; }
+// প্রতিটা শিফটে কতজন (দলের ভাগ + আলাদা করে দেওয়া)
+function shCounts(E) {
+  var c = {}, none = 0, ids = {};
+  E.shifts.forEach(function (x) { c[x.id] = 0; ids[x.id] = 1; });
+  (SHF.st.groups || []).forEach(function (g) { var v = E.map[g.key], n = g.n - (g.own || 0); if (ids[v]) c[v] += n; else none += n; });
+  (SHF.st.own || []).forEach(function (o) { if (ids[o.shiftId]) c[o.shiftId]++; else none++; });
+  return { c: c, none: none };
+}
+function shDraw() {
+  var box = $('shBox'); if (!box || !SHF.st) return;
+  var st = SHF.st, E = shEdit(), cap = st.capacity || 0, need = cap ? Math.ceil(st.approved / cap) : 0, sec = st.secure;
+  var C = shCounts(E), dirty = shDirty();
+  var h = '<div class="card"><h3>🕘 লিখিত পরীক্ষার শিফট<span class="sp"></span>' + (E.shifts.length ? '<span class="chip info">' + N(E.shifts.length) + 'টা শিফট</span>' : '<span class="chip">একটাই সময়</span>') + '</h3>';
+  h += '<div class="muted" style="margin-bottom:10px;line-height:1.7">কক্ষে আসন <b>' + N(cap) + '</b>টা, অনুমোদিত প্রার্থী <b>' + N(st.approved) + '</b> জন' +
+    (need > 1 ? ' — সবাইকে বসাতে অন্তত <b>' + N(need) + 'টা শিফট</b> লাগবে।' : ' — এক শিফটেই সবার জায়গা হয়।') +
+    ' একই শ্রেণি-বিষয়ের সবাই একই শিফটে থাকেন, তাই এক প্রশ্নপত্র দুই শিফটে যায় না। প্রবেশপত্র, "আমার আবেদন" পাতা, ইমেইল ও ডিউটি-পাতায় প্রত্যেকে নিজের শিফটের সময় দেখবেন।</div>';
+  if (st.locked) h += '<div class="note warn" style="margin-bottom:10px">🔒 আসন চূড়ান্ত — শিফটের সময় বদলানো যায়, কিন্তু কারও শিফট বদলাতে আগে নিচে আসনের তালা খুলুন।</div>';
+  if (!sec) h += '<div class="note" style="margin-bottom:10px">শিফট দেখছেন — বদলানো শুধু ' + esc((S.boot.roleNames || {}).owner || 'প্রধান') + ' বা "সংবেদনশীল নিয়ন্ত্রণ" পাওয়া ব্যবহারকারী পারেন।</div>';
+  // শিফটের তালিকা
+  if (E.shifts.length) {
+    h += '<div class="tw"><table class="t"><tr><th>শিফট</th><th>তারিখ</th><th>শুরু</th><th>শেষ</th><th style="text-align:right">প্রার্থী</th><th></th></tr>' +
+      E.shifts.map(function (x, i) {
+        var n = C.c[x.id] || 0, over = cap && n > cap, dis = sec ? '' : ' disabled';
+        return '<tr><td><input class="in" value="' + esc(x.name) + '" oninput="SHF.edit.shifts[' + i + '].name=this.value" onchange="shDraw()"' + dis + '>' +
+          (x.date && x.start ? '<div class="tiny" style="margin-top:4px;white-space:nowrap">' + ymdBn(x.date) + ' · ' + esc(shTime(x.start)) + (x.end ? ' – ' + esc(shTime(x.end)) : '') + '</div>' : '') + '</td>' +
+          '<td><input class="in" type="date" value="' + esc(x.date) + '" onchange="SHF.edit.shifts[' + i + '].date=this.value;shDraw()"' + dis + '></td>' +
+          '<td><input class="in" type="time" value="' + esc(x.start) + '" onchange="SHF.edit.shifts[' + i + '].start=this.value;shDraw()"' + dis + '></td>' +
+          '<td><input class="in" type="time" value="' + esc(x.end) + '" onchange="SHF.edit.shifts[' + i + '].end=this.value;shDraw()"' + dis + '></td>' +
+          '<td style="text-align:right;white-space:nowrap"><b style="color:' + (over ? 'var(--bad)' : 'inherit') + '">' + N(n) + '</b> / ' + N(cap) + (over ? '<div class="tiny" style="color:var(--bad)">' + N(n - cap) + ' জনের আসন নেই</div>' : '') + '</td>' +
+          '<td>' + (sec ? '<button class="btn sm ghost" onclick="shDel(' + i + ')" title="শিফট মুছুন">' + icon('trash') + '</button>' : '') + '</td></tr>';
+      }).join('') + '</table></div>';
+  } else h += '<div class="empty" style="padding:14px">এখনো শিফট নেই — সবার পরীক্ষা সেটিংসের একটাই সময়ে।' + (sec ? ' শিফট করতে "শিফট যোগ" চাপুন।' : '') + '</div>';
+  if (sec) h += '<div class="btns" style="margin-top:10px"><button class="btn sm" onclick="shAdd()">' + icon('plus') + 'শিফট যোগ</button>' +
+    (E.shifts.length > 1 ? '<button class="btn sm gold" onclick="shAuto()">⚖️ নিজে ভাগ করো</button>' : '') + '</div>';
+  // দলের ভাগ
+  if (E.shifts.length) {
+    var opts = function (v) { return '<option value="">— শিফট দিন —</option>' + E.shifts.map(function (x) { return '<option value="' + esc(x.id) + '"' + (v === x.id ? ' selected' : '') + '>' + esc(x.name || 'নামহীন শিফট') + '</option>'; }).join(''); };
+    h += '<details style="margin-top:14px"' + (C.none || dirty ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">শ্রেণি-বিষয় অনুযায়ী ভাগ (' + N((st.groups || []).length) + 'টা দল)' + (C.none ? ' — <span style="color:var(--bad)">' + N(C.none) + ' জনের শিফট নেই</span>' : '') + '</summary>' +
+      '<div class="tw" style="margin-top:8px"><table class="t"><tr><th>শ্রেণি — বিষয়</th><th style="text-align:right">প্রার্থী</th><th>শিফট</th></tr>' +
+      (st.groups || []).map(function (g) {
+        return '<tr><td>' + esc(g.cls + ' — ' + g.subject) + '</td><td style="text-align:right">' + N(g.n) + (g.own ? '<div class="tiny">' + N(g.own) + ' জন আলাদা</div>' : '') + '</td>' +
+          '<td><select class="sel" onchange="SHF.edit.map[\'' + esc(g.key).replace(/'/g, "\\'") + '\']=this.value;shDraw()"' + (sec ? '' : ' disabled') + '>' + opts(E.map[g.key] || '') + '</select></td></tr>';
+      }).join('') + '</table></div></details>';
+  }
+  // আলাদা করে দেওয়া
+  if ((st.own || []).length) h += '<details style="margin-top:10px"><summary style="cursor:pointer">আলাদা শিফটে দেওয়া ' + N(st.own.length) + ' জন</summary><div class="tiny" style="margin:6px 0">প্রার্থীর জানালা থেকে "শিফট বদল" — দলের শিফটে ফেরাতেও সেখান থেকে।</div>' +
+    st.own.map(function (o) { return '<div style="padding:3px 0">রোল <b>' + N(o.roll) + '</b> · ' + esc(o.name) + ' · ' + esc(o.cs) + ' → <b>' + esc(shiftName2(o.shiftId)) + '</b></div>'; }).join('') + '</details>';
+  // সেভ / জানানো
+  if (dirty) h += '<div class="btns" style="margin-top:12px"><button class="btn pri" onclick="shSave(this)">শিফট সেভ</button><button class="btn" onclick="SHF.edit=null;shDraw()">বদল বাদ দিন</button></div>';
+  else if (sec && (st.shifts || []).length) h += '<div class="btns" style="margin-top:12px"><button class="btn" onclick="shNotify()">' + icon('bell') + 'প্রার্থীদের জানান (নোটিশ + পুশ)</button></div>';
+  h += '</div><div style="height:16px"></div>';
+  box.innerHTML = h;
+}
+function shiftName2(id) { var x = (SHF.st.shifts || []).filter(function (y) { return y.id === id; })[0]; return x ? x.name : '—'; }
+var SH_ORD = ['১ম', '২য়', '৩য়', '৪র্থ', '৫ম', '৬ষ্ঠ', '৭ম', '৮ম'];
+function shAdd() {
+  var E = shEdit(), last = E.shifts[E.shifts.length - 1], base = SHF.st.base || {};
+  if (E.shifts.length >= 8) return toast('বড়জোর ৮টা শিফট');
+  var start = last ? shPlus(last.end || last.start, 60) : (base.examStart || '10:00'), dur = last && last.end ? shMin(last.end) - shMin(last.start) : 60;
+  E.shifts.push({ id: 'new-' + Date.now(), name: (SH_ORD[E.shifts.length] || N(E.shifts.length + 1)) + ' শিফট', date: last ? last.date : (base.examDate || ''), start: start, end: shPlus(start, dur) });
+  shDraw();
+}
+function shMin(hm) { var p = String(hm || '0:0').split(':'); return (+p[0]) * 60 + (+p[1] || 0); }
+function shPlus(hm, m) { var t = Math.min(23 * 60 + 59, shMin(hm) + m); return ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + (t % 60)).slice(-2); }
+function shDel(i) {
+  var E = shEdit(), x = E.shifts[i], n = shCounts(E).c[x.id] || 0;
+  var go = function () { E.shifts.splice(i, 1); Object.keys(E.map).forEach(function (k) { if (E.map[k] === x.id) delete E.map[k]; }); shDraw(); };
+  if (n) confirmBox('শিফট মুছবেন?', '"' + esc(x.name) + '"-এ ' + N(n) + ' জন আছেন — তাঁদের দলগুলোর শিফট ফাঁকা হবে (সেভ করার আগে অন্য শিফট দিন)।', 'মুছুন').then(function (ok) { if (ok) go(); }); else go();
+}
+// বড় দল আগে → যে শিফটে এখন সবচেয়ে কম প্রার্থী সেখানে (আলাদা করে দেওয়াদের তাঁদের শিফটে ধরে)
+function shAuto() {
+  var E = shEdit(); if (E.shifts.length < 2) return;
+  var load = {}; E.shifts.forEach(function (x) { load[x.id] = 0; });
+  (SHF.st.own || []).forEach(function (o) { if (o.shiftId in load) load[o.shiftId]++; });
+  var G = (SHF.st.groups || []).slice().sort(function (a, b) { return (b.n - (b.own || 0)) - (a.n - (a.own || 0)); });
+  var map = {};
+  G.forEach(function (g) {
+    var best = E.shifts.map(function (x) { return x.id; }).sort(function (a, b) { return load[a] - load[b]; })[0];
+    map[g.key] = best; load[best] += g.n - (g.own || 0);
+  });
+  var cap = SHF.st.capacity || 0, over = E.shifts.filter(function (x) { return cap && load[x.id] > cap; });
+  var apply = function () { E.map = map; shDraw(); toast('ভাগ হয়েছে — দেখে "শিফট সেভ" চাপুন' + (over.length ? ' · ⚠️ ' + N(over.length) + 'টা শিফটে আসন কম' : ''), 5000); };
+  var had = Object.keys(E.map).filter(function (k) { return E.map[k]; }).length;
+  if (had) confirmBox('নিজে ভাগ করবেন?', 'এখনকার ভাগ মুছে সব দল নতুন করে শিফটে ভাগ হবে (সেভ না চাপা পর্যন্ত কিছু বদলায় না)।', 'ভাগ করো').then(function (ok) { if (ok) apply(); }); else apply();
+}
+function shSave(btn) {
+  var E = shEdit(), C = shCounts(E);
+  var bad = E.shifts.filter(function (x) { return !x.date || !x.start; });
+  if (bad.length) return toast('প্রতিটা শিফটের তারিখ আর শুরুর সময় দিন');
+  var go = function () {
+    busy(btn, callServer('apiShiftSave', [{ shifts: E.shifts, map: E.map }])).then(function (st) {
+      SHF.st = st; SHF.edit = null; shDraw();
+      S.boot.settings.shifts = st.shifts.map(function (x) { return { id: x.id, name: x.name, date: x.date, start: x.start, end: x.end }; }); S.boot.settings.shiftMap = st.map;
+      if (st.shifts.length && st.base) { S.boot.settings.examDate = st.base.examDate; S.boot.settings.examStart = st.base.examStart; S.boot.settings.examEnd = st.base.examEnd; }
+      toast('শিফট সেভ হয়েছে' + (st.moved ? ' · ' + N(st.moved) + ' জনের শিফট বদলেছে — আসন আবার সাজান' : ''), 6000);
+      seLoad(); reload();
+    });
+  };
+  var msg = (C.none ? '⚠️ ' + N(C.none) + ' জনের এখনো শিফট নেই — তাঁদের আসন হবে না। ' : '') + 'প্রার্থীদের প্রবেশপত্র ও "আমার আবেদন" পাতায় নিজের শিফটের সময় দেখাবে। যাঁদের শিফট বদলায়, তাঁদের আসন খালি হবে — পরে আবার "সাজাও"।';
+  confirmBox('শিফট সেভ করবেন?', msg, 'সেভ').then(function (ok) { if (ok) go(); });
+}
+// প্রার্থীদের নোটিশ (+ পুশ) — লেখা দেখে বদলানো যায়
+function shNotify() {
+  var L = (SHF.st.shifts || []).filter(function (x) { return x.date && x.start; });
+  var body = 'লিখিত পরীক্ষা ' + N(L.length) + 'টি শিফটে নেওয়া হবে:\n' + L.map(function (x) { return '• ' + x.name + ' — ' + ymdBn(x.date) + ', ' + shTime(x.start) + (x.end ? ' – ' + shTime(x.end) : ''); }).join('\n') +
+    '\n\nআপনার শিফট কোনটি, তা এই পাতার "লিখিত পরীক্ষার সময়সূচি" অংশে দেখুন। নতুন প্রবেশপত্র ডাউনলোড করে প্রিন্ট করে আনবেন — আগের প্রবেশপত্রে লেখা সময় আর গণ্য হবে না। নিজের শিফটের অন্তত ৩০ মিনিট আগে কেন্দ্রে আসবেন।';
+  confirmBox('প্রার্থীদের জানান', 'সব অনুমোদিত প্রার্থীর "আমার আবেদন" পাতায় এই নোটিশ যাবে, আর যাঁরা নোটিফিকেশন চালু করেছেন তাঁদের ফোনে পুশ।' +
+    '<div class="fld" style="margin-top:10px"><label>শিরোনাম</label><input class="in" data-x="title" value="লিখিত পরীক্ষা শিফটে — নিজের শিফট দেখুন"></div>' +
+    '<div class="fld"><label>লেখা</label><textarea class="in" data-x="body" rows="9">' + esc(body) + '</textarea></div>', 'পাঠান').then(function (x) {
+    if (!x) return;
+    callServer('apiNoticeAdd', [{ title: x.title, body: x.body, aud: 'approved', imp: true, push: true }]).then(function (r) {
+      var n = ((r && r.list) || r || [])[0] || {};
+      toast('নোটিশ গেছে' + (n.push && n.push.sent ? ' · পুশ ' + N(n.push.sent) + 'টি ডিভাইসে' : ''), 5000);
+    }, function (e) { authFail(e); toast(e.message || String(e), 6000); });
+  });
+}
+function shTime(hm) { var p = String(hm || '').split(':'), h = +p[0]; var part = h < 5 ? 'রাত' : h < 12 ? 'সকাল' : h < 15 ? 'দুপুর' : h < 18 ? 'বিকাল' : h < 20 ? 'সন্ধ্যা' : 'রাত'; return part + ' ' + N((h % 12 || 12) + ':' + (p[1] || '00')) + 'টা'; }
+
+// প্রার্থীর জানালা থেকে: একজনকে আলাদা শিফটে
+function shiftPerson() {
+  var a = S.cur; if (!a) return;
+  var L = shiftList(), cur = a.shiftOwn || '';
+  confirmBox('শিফট বদল — রোল ' + N(a.roll), esc(a.nameBn || a.nameEn) + ' · ' + esc(a.cls + ' — ' + a.subject) + '<br>এখন: <b>' + esc(a.shift ? a.shift.name : 'শিফট নেই') + '</b>' + (cur ? ' (আলাদা করে দেওয়া)' : ' (দলের শিফট)') +
+    '<div class="fld" style="margin-top:10px"><label>নতুন শিফট</label><select class="sel" data-x="sid"><option value="">দলের শিফট (' + esc(shiftName(((S.boot.settings || {}).shiftMap || {})[a.cls + '|' + a.subject]) || 'নেই') + ')</option>' +
+    L.map(function (x) { return '<option value="' + esc(x.id) + '"' + (cur === x.id ? ' selected' : '') + '>' + esc(x.name) + ' — ' + ymdBn(x.date) + ', ' + shTime(x.start) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="tiny">⚠️ এঁর প্রশ্নপত্র অন্য শিফটে লাগবে। শিফট বদলালে আসন খালি হয় — আসন বিন্যাসে "বাকিদের বসাও"। প্রার্থীকে নিজে জানিয়ে দিন।</div>', 'বদলাও').then(function (x) {
+    if (!x) return openApplicant(a.roll);
+    drWait('শিফট বদলাচ্ছি…');
+    callServer('apiShiftPerson', [a.roll, x.sid || '']).then(function (r) { toast('শিফট: ' + (r.shift ? r.shift.name : 'নেই')); callServer('apiApplicant', [a.roll]).then(after); }, function (e) { authFail(e); toast(e.message || String(e), 6000); openApplicant(a.roll); });
+  });
 }
 
 /* ═════════════ উপস্থিতি — নিয়ন্ত্রণ কক্ষ: স্ক্যানের চাবি, ডিউটি-কোড, সরাসরি গণনা, হাতে উপস্থিতি ═════════════ */
