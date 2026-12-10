@@ -2234,12 +2234,15 @@ function seDraw() {
   h += '<div class="tiny" style="margin-top:8px">ক্রম = প্রার্থী বসানোর ক্রম (ওপরের কক্ষ আগে ভরে)। আসন নম্বর সারি ধরে: ১ম সারির ১ম বেঞ্চ থেকে।</div></div>';
   // বসানো ও চূড়ান্ত
   h += '<div class="card"><h3>' + icon('users') + 'প্রার্থী বসানো<span class="sp"></span>' + (st.locked ? '<span class="chip ok">🔒 চূড়ান্ত</span>' : '<span class="chip warn">খসড়া</span>') + '</h3>';
-  h += '<div class="muted" style="margin-bottom:12px;line-height:1.7">"সাজাও" চাপলে সব অনুমোদিত প্রার্থী কক্ষে বসবেন — পাশাপাশি দুজন যতটা সম্ভব আলাদা শ্রেণি-বিষয়ের। ' +
+  var ord = SE.order || st.order || 'roll';
+  h += '<div class="muted" style="margin-bottom:12px;line-height:1.7">"সাজাও" চাপলে সব অনুমোদিত প্রার্থী কক্ষে বসবেন — ' + (ord === 'roll' ? '<b>রোল ক্রমে</b>: ওপরের কক্ষ থেকে ছোট রোল, তাই প্রতি কক্ষে টানা রোল (দরজায় "রোল X থেকে Y")। কক্ষের ভেতরে ' : '') + 'পাশাপাশি দুজন যতটা সম্ভব আলাদা শ্রেণি-বিষয়ের। ' +
     (on ? 'প্রতিটা শিফটে একই কক্ষগুলো আবার ভরে — প্রত্যেকে নিজের শিফটের কক্ষে বসেন। ' : '') + 'চূড়ান্ত করলে প্রার্থীরা প্রবেশপত্রের পাতায় নিজের <b>তলা ও কক্ষ</b> দেখবেন (বেঞ্চ নয়)। চূড়ান্তের পরে নতুন অনুমোদিতদের "বাকিদের বসাও" দিয়ে খালি আসনে বসান।</div>';
   // ইমেইল না পাওয়াদের বাদ — বাছাই করা যায়
   h += '<div class="note' + (st.mailOnly ? ' warn' : '') + '" style="margin-bottom:12px;line-height:1.7"><label class="sw"><input type="checkbox"' + (st.mailOnly ? ' checked' : '') + ' onchange="seMailOnly(this)"><i></i><b>শুধু যাঁরা প্রবেশপত্রের ইমেইল পেয়েছেন, তাঁদের আসন দাও</b></label>' +
     '<div class="tiny" style="margin-top:4px">ইমেইল পাননি <b>' + N(nmT) + '</b> জন' + (nmT ? ' (ইমেইল বাকি ' + N(nm.wait) + ', ইমেইল ঠিকানা নেই ' + N(nm.none) + ') · <a href="#" onclick="seNoMailList();return false">তালিকা দেখুন</a>' : '') +
     (st.mailOnly ? ' — এঁরা আসন পাবেন না। পরে কেউ ইমেইল পেলে "' + (st.locked ? 'বাকিদের বসাও' : 'সাজাও') + '" চাপলে বসবেন।' : '') + '</div></div><div class="btns">';
+  if (!st.locked) h += '<div class="btns" style="margin:-4px 0 10px"><span class="tiny" style="align-self:center">সাজানোর ধরন:</span>' +
+    [['roll', '🔢 রোল ক্রমে (দরজায় রোল থেকে রোল)'], ['mix', '🔀 সব বিষয় মিশিয়ে']].map(function (o) { return '<button class="btn sm' + (ord === o[0] ? ' pri' : '') + '" onclick="SE.order=\'' + o[0] + '\';seDraw()">' + o[1] + '</button>'; }).join('') + '</div>';
   if (!st.locked) h += '<button class="btn gold" onclick="seGen(this)"' + (dirty ? ' disabled title="আগে কক্ষের তালিকা সেভ করুন"' : '') + '>' + icon('renew') + (st.seated ? 'আবার সাজাও' : 'সাজাও') + '</button>' +
     '<button class="btn ok" onclick="seLock(this,true)"' + (st.seated ? '' : ' disabled') + '>' + icon('lock') + 'চূড়ান্ত করো</button>';
   else h += '<button class="btn" onclick="seFill(this)"' + (st.unseated ? '' : ' disabled') + '>' + icon('plus') + 'বাকিদের বসাও' + (st.unseated ? ' (' + N(st.unseated) + ')' : '') + '</button>' +
@@ -2247,7 +2250,9 @@ function seDraw() {
   h += '</div></div>';
   // ছাপা
   h += '<div class="card"><h3>' + icon('dl') + 'ছাপার কাগজ (A4)</h3><div class="btns">' +
-    '<button class="btn" onclick="sePrint(this,\'door\')">দরজার তালিকা</button>' +
+    '<button class="btn pri" onclick="sePrint(this,\'range\')">🚪 দরজার নোটিশ (রোল থেকে রোল)</button>' +
+    '<button class="btn" onclick="sePrint(this,\'gate\')">🏫 গেটের তালিকা (সব কক্ষের রোল)</button>' +
+    '<button class="btn" onclick="sePrint(this,\'door\')">কক্ষের নামসহ তালিকা</button>' +
     '<button class="btn" onclick="sePrint(this,\'sticker\')">বেঞ্চের স্টিকার (পাতায় ২৪টা)</button>' +
     '<button class="btn" onclick="sePrint(this,\'attend\')">হাজিরা-সইয়ের খাতা</button>' +
     '<button class="btn" onclick="sePrint(this,\'qcount\')">প্রশ্নের হিসাব</button></div>' +
@@ -2276,7 +2281,7 @@ function seSaveRooms(btn) {
   busy(btn, callServer('apiSaveRooms', [seRooms().map(function (r) { return { id: r.id, floor: r.floor, name: r.name, rows: r.rows, benches: r.benches, perBench: r.perBench, seats: +r.seats || 0 }; })])).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast('সেভ হয়েছে'); shLoad(); });
 }
 function seGen(btn) {
-  var go = function () { busy(btn, callServer('apiSeatGenerate')).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast(N(st.seated) + ' জন বসানো হয়েছে' + (st.unseated ? ' · ' + N(st.unseated) + ' জনের আসন হয়নি' : '')); }); };
+  var go = function () { busy(btn, callServer('apiSeatGenerate', [SE.order || SE.st.order || 'roll'])).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast(N(st.seated) + ' জন বসানো হয়েছে' + (st.unseated ? ' · ' + N(st.unseated) + ' জনের আসন হয়নি' : '')); }); };
   if (SE.st.seated) confirmBox('আবার সাজাবেন?', 'আগের বসানো মুছে সবাই নতুন করে বসবেন।', 'হ্যাঁ, সাজাও').then(function (ok) { if (ok) go(); }); else go();
 }
 function seFill(btn) { busy(btn, callServer('apiSeatFill')).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast(N(st.placed) + ' জন বসানো হয়েছে' + (st.left ? ' · ' + N(st.left) + ' জনের আসন হয়নি (আসন কম)' : '')); }); }
@@ -2312,8 +2317,15 @@ var SE_CSS = '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;fo
   'table{width:100%;border-collapse:collapse}th,td{border:.5pt solid #9aa4bb;padding:1.6mm 2mm;text-align:left;vertical-align:middle}th{background:#eef2f9;font-size:10pt}' +
   '.st{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.sk{border:.6pt dashed #9aa4bb;height:34.5mm;padding:3mm 4mm;display:flex;flex-direction:column;justify-content:center;text-align:center}' +
   '.sk .r{font-size:24pt;font-weight:800;color:#13265a;letter-spacing:1pt;line-height:1.1}.sk .n{font-weight:700;font-size:11pt;margin-top:1mm}.sk .s{font-size:9pt;color:#55607a}' +
+  '.rg{height:268mm;display:flex;flex-direction:column;align-items:center;text-align:center;border:2pt solid #13265a;border-radius:4mm;padding:10mm}' +
+  '.rg .t1{font-size:15pt;font-weight:700;color:#13265a}.rg .t2{font-size:13pt;color:#55607a;margin-top:2mm}' +
+  '.rg .rm{font-size:64pt;font-weight:800;color:#13265a;margin-top:14mm;line-height:1.1}.rg .rm small{display:block;font-size:22pt;font-weight:600;color:#55607a}' +
+  '.rg .lb{font-size:20pt;margin-top:14mm;color:#55607a}.rg .rr{font-size:46pt;font-weight:800;line-height:1.25;color:#1b2333}.rg .rr span{display:block;font-size:20pt;font-weight:600;color:#55607a}' +
+  '.rg .ex{font-size:14pt;margin-top:8mm;max-width:170mm}.rg .ct{font-size:16pt;margin-top:auto;font-weight:700}.rg .ft{width:100%}' +
+  '.gt td,.gt th{font-size:13pt;padding:2.6mm 3mm}.gt .rn{font-size:15pt;font-weight:700}.gt .fl{font-size:10pt;color:#55607a}' +
   '.tot td{font-weight:800}.ft{margin-top:4mm;font-size:9pt;color:#55607a;display:flex;justify-content:space-between}';
 function seBn(n) { return N(n); }
+function seRollN(x) { return Number(String(x || '').replace(/\D/g, '')) || 0; }
 function seRoomName(r) { return (r.floor ? r.floor + ' তলা · ' : '') + 'কক্ষ ' + r.name; }
 function sePrint(btn, kind) {
   var w = window.open('', '_blank');
@@ -2325,6 +2337,28 @@ function sePrint(btn, kind) {
     var head = function (pl, r, t) { return '<div class="hd"><div><h1>' + esc(p.exam.title) + '</h1><h2>' + esc(t) + ' · ' + esc(shN(pl)) + esc(pl.date) + ' · ' + esc(pl.time) + '</h2></div><div class="big">' + esc(seRoomName(r)) + (pl.sh ? '<div style="font-size:11pt;font-weight:700;text-align:right">' + esc(pl.sh.name) + '</div>' : '') + '</div></div>'; };
     P.forEach(function (pl) {
       var rooms = pl.rooms;
+      // রোলের সীমা: শিফটের সব বসানো রোল ক্রমে সাজিয়ে, কক্ষের রোলগুলো টানা অংশে ভাগ ("৭১০০০১ – ৭১০০৪০")
+      var allR = []; rooms.forEach(function (r) { r.list.forEach(function (a) { allR.push(a.roll); }); });
+      allR.sort(function (x, y) { return seRollN(x) - seRollN(y); });
+      var ix = {}; allR.forEach(function (x, i) { ix[x] = i; });
+      var runs = function (r) {
+        var L = r.list.map(function (a) { return a.roll; }).sort(function (x, y) { return seRollN(x) - seRollN(y); }), out = [];
+        L.forEach(function (x) { var l = out[out.length - 1]; if (l && ix[x] === ix[l[1]] + 1) l[1] = x; else out.push([x, x]); });
+        return out;
+      };
+      var runTx = function (u, sep) { return u[0] === u[1] ? seBn(u[0]) : seBn(u[0]) + (sep || ' – ') + seBn(u[1]); };
+      if (kind === 'range') body += rooms.map(function (r) {
+        var u = runs(r), main = u.slice().sort(function (x, y) { return (ix[y[1]] - ix[y[0]]) - (ix[x[1]] - ix[x[0]]); })[0], rest = u.filter(function (x) { return x !== main; });
+        return '<div class="pg rg"><div class="t1">' + esc(p.exam.title) + '</div>' + (pl.sh ? '<div class="t2">' + esc(pl.sh.name) + ' · ' + esc(pl.date) + ' · ' + esc(pl.time) + '</div>' : '<div class="t2">' + esc(pl.date) + ' · ' + esc(pl.time) + '</div>') +
+          '<div class="rm">' + (r.floor ? '<small>' + esc(r.floor) + ' তলা</small>' : '') + 'কক্ষ ' + esc(r.name) + '</div>' +
+          '<div class="lb">রোল নম্বর</div><div class="rr">' + seBn(main[0]) + (main[0] !== main[1] ? '<span>থেকে</span>' + seBn(main[1]) : '') + '</div>' +
+          (rest.length ? '<div class="ex">এছাড়া এই কক্ষে: ' + rest.map(function (x) { return runTx(x); }).join(', ') + '</div>' : '') +
+          '<div class="ct">মোট ' + seBn(r.list.length) + ' জন</div><div class="ft"><span>নিজের রোল মিলিয়ে কক্ষে ঢুকুন · প্রবেশপত্র সঙ্গে রাখুন</span><span>' + esc(p.exam.org) + '</span></div></div>';
+      }).join('');
+      if (kind === 'gate') body += '<div class="pg"><div class="hd"><div><h1>' + esc(p.exam.title) + '</h1><h2>কোন রোল কোন কক্ষে · ' + esc(shN(pl)) + esc(pl.date) + ' · ' + esc(pl.time) + '</h2></div></div>' +
+        '<table class="gt"><tr><th>কক্ষ</th><th>রোল নম্বর</th><th style="width:22mm;text-align:center">জন</th></tr>' +
+        rooms.map(function (r) { return '<tr><td><b>কক্ষ ' + esc(r.name) + '</b>' + (r.floor ? '<div class="fl">' + esc(r.floor) + ' তলা</div>' : '') + '</td><td class="rn">' + runs(r).map(function (x) { return runTx(x, ' থেকে '); }).join('<br>') + '</td><td style="text-align:center">' + seBn(r.list.length) + '</td></tr>'; }).join('') +
+        '<tr class="tot"><td>মোট</td><td></td><td style="text-align:center">' + seBn(allR.length) + '</td></tr></table><div class="ft"><span>প্রবেশপত্রের রোল দেখে নিজের কক্ষে যান</span><span>' + esc(p.exam.org) + '</span></div></div>';
       if (kind === 'door') body += rooms.map(function (r) {
         return '<div class="pg">' + head(pl, r, 'দরজার তালিকা') + '<table><tr><th style="width:12mm">ক্রম</th><th style="width:26mm">রোল</th><th>নাম</th><th>শ্রেণি — বিষয়</th><th style="width:30mm">সারি · বেঞ্চ</th></tr>' +
           r.list.map(function (a, i) { return '<tr><td>' + seBn(i + 1) + '</td><td><b>' + seBn(a.roll) + '</b></td><td>' + esc(a.name) + '</td><td>' + esc(a.cls + ' — ' + a.subject) + '</td><td>' + sePos(a, r) + '</td></tr>'; }).join('') +
@@ -2358,7 +2392,7 @@ function sePrint(btn, kind) {
     });
     if (!body) body = '<p>কোনো প্রার্থী বসানো নেই — আগে "সাজাও" দিন।</p>';
     w.document.open();
-    w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>আসন — ' + ({ door: 'দরজার তালিকা', sticker: 'স্টিকার', attend: 'হাজিরা খাতা', qcount: 'প্রশ্নের হিসাব' }[kind]) + '</title>' +
+    w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>আসন — ' + ({ range: 'দরজার নোটিশ', gate: 'গেটের তালিকা', door: 'দরজার তালিকা', sticker: 'স্টিকার', attend: 'হাজিরা খাতা', qcount: 'প্রশ্নের হিসাব' }[kind]) + '</title>' +
       '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700;800&display=swap" rel="stylesheet"><style>' + SE_CSS + '</style></head><body>' + body +
       '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
     w.document.close();
