@@ -936,7 +936,7 @@ function confirmBox(title, text, okText, extra) {
 }
 
 /* ---------- অবস্থা ---------- */
-var S = { boot: null, page: 'home', af: { tab: 'all', q: '', cls: '', subj: '', res: '', inst: '', instq: '', area: '', addrq: '', shift: '' }, subEdit: null, logs: null, sms: null, users: null, sec: null };
+var S = { boot: null, page: 'home', af: { tab: 'all', q: '', cls: '', subj: '', res: '', inst: '', instq: '', area: '', addrq: '', shift: '', mail: '' }, subEdit: null, logs: null, sms: null, users: null, sec: null };
 var ST = { approved: ['অনুমোদিত', 'ok'], problem: ['সমস্যা', 'bad'], pending: ['অপেক্ষায়', 'warn'], cancelled: ['বাতিল', ''] };
 function can(p) { var me = S.boot && S.boot.me; return !!me && (me.owner || me.perms.indexOf(p) !== -1); }
 // সংবেদনশীল নিয়ন্ত্রণ (লিংক-QR, কোড, চালু/বন্ধ, গেটওয়ে, ফর্ম, তারিখ, লেখা, নোটিশ) — সার্ভারও একই নিয়ম মানে (canSecure_)
@@ -1171,7 +1171,8 @@ function page_applicants() {
     '<select class="sel mf" id="asub"><option value="">সব বিষয়</option>' + subs.map(function (s) { return '<option value="' + esc(s.subject) + '"' + (af.subj === s.subject ? ' selected' : '') + '>' + esc((af.cls ? '' : s.cls + ' · ') + s.subject) + '</option>'; }).join('') + '</select></div>';
   // ফলাফল ও প্রতিষ্ঠান (প্রতিষ্ঠানের নাম প্রার্থীরা নিজের মতো লেখেন — তালিকা থেকে বাছুন, অথবা নামের অংশ লিখে খুঁজুন)
   var insts = instGroups(A);
-  h += '<div class="bar mf"><select class="sel" id="ares"><option value="">সব ফলাফল</option>' + [['pass', 'উত্তীর্ণ'], ['wait', 'অপেক্ষমাণ'], ['fail', 'অনুত্তীর্ণ'], ['absent', 'অনুপস্থিত'], ['none', 'ফলাফল হয়নি']].map(function (r) { return '<option value="' + r[0] + '"' + (af.res === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
+  h += '<div class="bar mf"><select class="sel" id="amail"><option value="">সব (ইমেইল)</option>' + [['1', 'ইমেইল গেছে'], ['no', 'ইমেইল পাননি (বাকি + নেই)'], ['0', 'ইমেইল বাকি'], ['-1', 'ইমেইল ঠিকানা নেই']].map(function (r) { return '<option value="' + r[0] + '"' + (af.mail === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
+    '<select class="sel" id="ares"><option value="">সব ফলাফল</option>' + [['pass', 'উত্তীর্ণ'], ['wait', 'অপেক্ষমাণ'], ['fail', 'অনুত্তীর্ণ'], ['absent', 'অনুপস্থিত'], ['none', 'ফলাফল হয়নি']].map(function (r) { return '<option value="' + r[0] + '"' + (af.res === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
     '<select class="sel" id="ainst"><option value="">সব প্রতিষ্ঠান (' + N(insts.length) + ')</option>' + insts.map(function (g) { return '<option value="' + esc(g.k) + '"' + (af.inst === g.k ? ' selected' : '') + '>' + esc(g.name) + ' · ' + N(g.n) + '</option>'; }).join('') + '</select>' +
     '<input class="in" id="ainq" placeholder="প্রতিষ্ঠানের নামের অংশ লিখে খুঁজুন (যেমন ঢাকা কলেজ)" value="' + esc(af.instq) + '"></div>';
   // ঠিকানা: এলাকা নিজে চেনা (বাংলা/ইংরেজি নানা বানান এক এলাকায়) + ঠিকানার অংশ লিখে খোঁজা; শিফট থাকলে শিফট
@@ -1199,6 +1200,7 @@ function visibleList() {
     if (af.area && (areaOf(a.addr) || AREA_NONE) !== af.area) return false;
     if (aq && areaNorm(a.addr).indexOf(aq) === -1) return false;
     if (af.shift && (af.shift === '-' ? a.sh : a.sh !== af.shift)) return false;
+    if (af.mail && (a.status !== 'approved' || (af.mail === 'no' ? a.mail === 1 : String(a.mail) !== af.mail))) return false;
     if (q && (String(a.roll) + ' ' + a.nameBn + ' ' + a.nameEn + ' ' + a.mobile).toLowerCase().indexOf(q) === -1) return false;
     return true;
   });
@@ -1210,7 +1212,7 @@ function instGroups(A) {
   A.forEach(function (a) { if (a.test) return; var k = instKey(a.institution); if (!k) return; var g = by[k] = by[k] || { k: k, n: 0, names: {} }; g.n++; var nm = String(a.institution).trim(); g.names[nm] = (g.names[nm] || 0) + 1; });
   return Object.keys(by).map(function (k) { var g = by[k]; g.name = Object.keys(g.names).sort(function (x, y) { return g.names[y] - g.names[x]; })[0]; return g; }).sort(function (x, y) { return y.n - x.n || (x.name < y.name ? -1 : 1); });
 }
-function afCount() { var af = S.af; return [af.cls, af.subj, af.res, af.inst, af.instq, af.area, af.addrq, af.shift].filter(function (x) { return x; }).length; }
+function afCount() { var af = S.af; return [af.cls, af.subj, af.res, af.inst, af.instq, af.area, af.addrq, af.shift, af.mail].filter(function (x) { return x; }).length; }
 function shiftList() { return ((S.boot.settings || {}).shifts || []).filter(function (x) { return x && x.id && x.date && x.start; }); }
 function shiftName(id) { var x = shiftList().filter(function (y) { return y.id === id; })[0]; return x ? x.name : ''; }
 
@@ -1412,6 +1414,7 @@ function after_applicants() {
   $('aarea').onchange = function () { S.af.area = this.value; drawList(); };
   $('aaddr').oninput = function () { S.af.addrq = this.value; drawList(); };
   if ($('ashift')) $('ashift').onchange = function () { S.af.shift = this.value; drawList(); };
+  if ($('amail')) $('amail').onchange = function () { S.af.mail = this.value; drawList(); };
   $('selAll').onchange = function () { var on = this.checked; S.sel = S.sel || {}; visibleList().slice(0, 300).forEach(function (a) { S.sel[rowKey(a)] = on; }); drawList(); };
   drawList();
 }
@@ -2201,8 +2204,9 @@ function seDraw() {
   // আসনের ঘাটতি: প্রতি শিফটে কক্ষের আসনের চেয়ে বেশি প্রার্থী + শিফট না পাওয়া প্রার্থী
   var short = on ? SH.reduce(function (t, x) { return t + Math.max(0, x.approved - cap); }, st.noShift || 0) : Math.max(0, st.approved - cap);
   // সারাংশ
+  var nm = st.noMail || { wait: 0, none: 0 }, nmT = nm.wait + nm.none;
   h += '<div class="stats">' +
-    '<div class="stat acc"><small>অনুমোদিত প্রার্থী</small><b>' + N(st.approved) + '</b></div>' +
+    '<div class="stat acc"><small>' + (st.mailOnly ? 'আসন পাবেন (ইমেইল পাওয়া)' : 'অনুমোদিত প্রার্থী') + '</small><b>' + N(st.approved) + '</b>' + (st.mailOnly && nmT ? '<div class="tiny">ইমেইল পাননি ' + N(nmT) + ' জন বাদ</div>' : '') + '</div>' +
     '<div class="stat"><small>' + (on ? 'প্রতি শিফটে আসন' : 'মোট আসন') + '</small><b>' + N(cap) + '</b>' + (on ? '<div class="tiny">× ' + N(SH.length) + ' শিফট = ' + N(cap * SH.length) + '</div>' : '') + '</div>' +
     '<div class="stat ok"><small>বসানো হয়েছে</small><b>' + N(st.seated) + '</b></div>' +
     '<div class="stat ' + (st.unseated ? 'warn' : '') + '"><small>আসন বাকি</small><b>' + N(st.unseated) + '</b></div></div>';
@@ -2230,7 +2234,11 @@ function seDraw() {
   // বসানো ও চূড়ান্ত
   h += '<div class="card"><h3>' + icon('users') + 'প্রার্থী বসানো<span class="sp"></span>' + (st.locked ? '<span class="chip ok">🔒 চূড়ান্ত</span>' : '<span class="chip warn">খসড়া</span>') + '</h3>';
   h += '<div class="muted" style="margin-bottom:12px;line-height:1.7">"সাজাও" চাপলে সব অনুমোদিত প্রার্থী কক্ষে বসবেন — পাশাপাশি দুজন যতটা সম্ভব আলাদা শ্রেণি-বিষয়ের। ' +
-    (on ? 'প্রতিটা শিফটে একই কক্ষগুলো আবার ভরে — প্রত্যেকে নিজের শিফটের কক্ষে বসেন। ' : '') + 'চূড়ান্ত করলে প্রার্থীরা প্রবেশপত্রের পাতায় নিজের <b>তলা ও কক্ষ</b> দেখবেন (বেঞ্চ নয়)। চূড়ান্তের পরে নতুন অনুমোদিতদের "বাকিদের বসাও" দিয়ে খালি আসনে বসান।</div><div class="btns">';
+    (on ? 'প্রতিটা শিফটে একই কক্ষগুলো আবার ভরে — প্রত্যেকে নিজের শিফটের কক্ষে বসেন। ' : '') + 'চূড়ান্ত করলে প্রার্থীরা প্রবেশপত্রের পাতায় নিজের <b>তলা ও কক্ষ</b> দেখবেন (বেঞ্চ নয়)। চূড়ান্তের পরে নতুন অনুমোদিতদের "বাকিদের বসাও" দিয়ে খালি আসনে বসান।</div>';
+  // ইমেইল না পাওয়াদের বাদ — বাছাই করা যায়
+  h += '<div class="note' + (st.mailOnly ? ' warn' : '') + '" style="margin-bottom:12px;line-height:1.7"><label class="sw"><input type="checkbox"' + (st.mailOnly ? ' checked' : '') + ' onchange="seMailOnly(this)"><i></i><b>শুধু যাঁরা প্রবেশপত্রের ইমেইল পেয়েছেন, তাঁদের আসন দাও</b></label>' +
+    '<div class="tiny" style="margin-top:4px">ইমেইল পাননি <b>' + N(nmT) + '</b> জন' + (nmT ? ' (ইমেইল বাকি ' + N(nm.wait) + ', ইমেইল ঠিকানা নেই ' + N(nm.none) + ') · <a href="#" onclick="seNoMailList();return false">তালিকা দেখুন</a>' : '') +
+    (st.mailOnly ? ' — এঁরা আসন পাবেন না। পরে কেউ ইমেইল পেলে "' + (st.locked ? 'বাকিদের বসাও' : 'সাজাও') + '" চাপলে বসবেন।' : '') + '</div></div><div class="btns">';
   if (!st.locked) h += '<button class="btn gold" onclick="seGen(this)"' + (dirty ? ' disabled title="আগে কক্ষের তালিকা সেভ করুন"' : '') + '>' + icon('renew') + (st.seated ? 'আবার সাজাও' : 'সাজাও') + '</button>' +
     '<button class="btn ok" onclick="seLock(this,true)"' + (st.seated ? '' : ' disabled') + '>' + icon('lock') + 'চূড়ান্ত করো</button>';
   else h += '<button class="btn" onclick="seFill(this)"' + (st.unseated ? '' : ' disabled') + '>' + icon('plus') + 'বাকিদের বসাও' + (st.unseated ? ' (' + N(st.unseated) + ')' : '') + '</button>' +
@@ -2266,6 +2274,25 @@ function seGen(btn) {
   if (SE.st.seated) confirmBox('আবার সাজাবেন?', 'আগের বসানো মুছে সবাই নতুন করে বসবেন।', 'হ্যাঁ, সাজাও').then(function (ok) { if (ok) go(); }); else go();
 }
 function seFill(btn) { busy(btn, callServer('apiSeatFill')).then(function (st) { SE.st = st; SE.edit = null; seDraw(); toast(N(st.placed) + ' জন বসানো হয়েছে' + (st.left ? ' · ' + N(st.left) + ' জনের আসন হয়নি (আসন কম)' : '')); }); }
+function seMailOnly(el) {
+  var on = el.checked, st = SE.st, nm = st.noMail || { wait: 0, none: 0 }, nmT = nm.wait + nm.none;
+  el.checked = !on;   // উত্তরের পরে ঠিক অবস্থা আঁকা হবে
+  var msg = on ? 'প্রবেশপত্রের ইমেইল পাননি এমন ' + N(nmT) + ' জন (ইমেইল বাকি ' + N(nm.wait) + ', ঠিকানা নেই ' + N(nm.none) + ') আসন পাবেন না। এঁদের কেউ এখন বসানো থাকলে সেই আসন খালি হবে — বাকিদের আসন যেমন আছে তেমনই থাকবে। পরে কেউ ইমেইল পেলে "' + (st.locked ? 'বাকিদের বসাও' : 'সাজাও') + '" চাপলে বসবেন।'
+    : 'ইমেইল না পাওয়ারাও আসন পাবেন। কারও আসন এখনই বদলাবে না — এঁদের বসাতে "' + (st.locked ? 'বাকিদের বসাও' : 'আবার সাজাও') + '" চাপুন।';
+  confirmBox(on ? 'ইমেইল না পাওয়াদের বাদ দেবেন?' : 'সবাইকে আসন দেবেন?', msg, on ? 'বাদ দাও' : 'হ্যাঁ').then(function (ok) {
+    if (!ok) return;
+    toast('বদলাচ্ছি…', 20000);
+    busy(null, callServer('apiSeatMailOnly', [on])).then(function (s2) {
+      SE.st = s2; SE.edit = null; S.boot.settings.seatMailOnly = on; seDraw(); if (SHF.st) shLoad();
+      toast(on ? 'ইমেইল না পাওয়ারা বাদ' + (s2.cleared ? ' · ' + N(s2.cleared) + ' জনের আসন খালি হলো' : '') : 'সব অনুমোদিত প্রার্থী আসন পাবেন', 6000);
+    });
+  });
+}
+// প্রার্থী পাতায়: অনুমোদিত + ইমেইল পাননি
+function seNoMailList() {
+  S.af = Object.assign({}, S.af, { tab: 'approved', q: '', mail: 'no' });
+  go('applicants');
+}
 function seLock(btn, on) {
   var go = function () { busy(btn, callServer('apiSeatLock', [on])).then(function (st) { SE.st = st; seDraw(); toast(on ? 'চূড়ান্ত — প্রার্থীরা এখন প্রবেশপত্রের পাতায় তলা ও কক্ষ দেখবেন' : 'তালা খোলা হয়েছে'); }); };
   if (on) confirmBox('আসন চূড়ান্ত করবেন?', 'প্রার্থীরা প্রবেশপত্রের লিংক খুললে নিজের তলা ও কক্ষ দেখবেন। পরে বদলাতে হলে তালা খুলে আবার সাজাতে হবে।', 'চূড়ান্ত করো').then(function (ok) { if (ok) go(); });
@@ -2364,7 +2391,7 @@ function shDraw() {
   var st = SHF.st, E = shEdit(), cap = st.capacity || 0, need = cap ? Math.ceil(st.approved / cap) : 0, sec = st.secure;
   var C = shCounts(E), dirty = shDirty();
   var h = '<div class="card"><h3>🕘 লিখিত পরীক্ষার শিফট<span class="sp"></span>' + (E.shifts.length ? '<span class="chip info">' + N(E.shifts.length) + 'টা শিফট</span>' : '<span class="chip">একটাই সময়</span>') + '</h3>';
-  h += '<div class="muted" style="margin-bottom:10px;line-height:1.7">কক্ষে আসন <b>' + N(cap) + '</b>টা, অনুমোদিত প্রার্থী <b>' + N(st.approved) + '</b> জন' +
+  h += '<div class="muted" style="margin-bottom:10px;line-height:1.7">কক্ষে আসন <b>' + N(cap) + '</b>টা, ' + (st.mailOnly ? 'আসন পাবেন (ইমেইল পাওয়া)' : 'অনুমোদিত প্রার্থী') + ' <b>' + N(st.approved) + '</b> জন' +
     (need > 1 ? ' — সবাইকে বসাতে অন্তত <b>' + N(need) + 'টা শিফট</b> লাগবে।' : ' — এক শিফটেই সবার জায়গা হয়।') +
     ' একই শ্রেণি-বিষয়ের সবাই একই শিফটে থাকেন, তাই এক প্রশ্নপত্র দুই শিফটে যায় না। প্রবেশপত্র, "আমার আবেদন" পাতা, ইমেইল ও ডিউটি-পাতায় প্রত্যেকে নিজের শিফটের সময় দেখবেন।</div>';
   if (st.locked) h += '<div class="note warn" style="margin-bottom:10px">🔒 আসন চূড়ান্ত — শিফটের সময় বদলানো যায়, কিন্তু কারও শিফট বদলাতে আগে নিচে আসনের তালা খুলুন।</div>';
