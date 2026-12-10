@@ -2369,12 +2369,12 @@ function shLoad() {
   return callServer('apiShiftState').then(function (st) { SHF.st = st; SHF.edit = null; shDraw(); }, function (e) { authFail(e); if ($('shBox')) $('shBox').innerHTML = '<div class="note bad">' + esc(e.message) + '</div>'; });
 }
 function shEdit() {
-  if (!SHF.edit) SHF.edit = { shifts: JSON.parse(JSON.stringify(SHF.st.shifts || [])).map(function (x) { return { id: x.id, name: x.name, date: x.date, start: x.start, end: x.end || '' }; }), map: JSON.parse(JSON.stringify(SHF.st.map || {})) };
+  if (!SHF.edit) SHF.edit = { shifts: JSON.parse(JSON.stringify(SHF.st.shifts || [])).map(function (x) { return { id: x.id, name: x.name, date: x.date, start: x.start, end: x.end || '', target: x.target || '' }; }), map: JSON.parse(JSON.stringify(SHF.st.map || {})) };
   return SHF.edit;
 }
 function shDirty() {
   if (!SHF.edit) return false;
-  var a = SHF.edit, b = SHF.st, clean = function (L) { return (L || []).map(function (x) { return [x.id || '', x.name || '', x.date || '', x.start || '', x.end || '']; }); };
+  var a = SHF.edit, b = SHF.st, clean = function (L) { return (L || []).map(function (x) { return [x.id || '', x.name || '', x.date || '', x.start || '', x.end || '', +x.target || 0]; }); };
   return JSON.stringify(clean(a.shifts)) !== JSON.stringify(clean(b.shifts)) || JSON.stringify(shMapClean(a.map)) !== JSON.stringify(shMapClean(b.map));
 }
 function shMapClean(m) { var o = {}; Object.keys(m || {}).sort().forEach(function (k) { if (m[k]) o[k] = m[k]; }); return o; }
@@ -2398,7 +2398,7 @@ function shDraw() {
   if (!sec) h += '<div class="note" style="margin-bottom:10px">শিফট দেখছেন — বদলানো শুধু ' + esc((S.boot.roleNames || {}).owner || 'প্রধান') + ' বা "সংবেদনশীল নিয়ন্ত্রণ" পাওয়া ব্যবহারকারী পারেন।</div>';
   // শিফটের তালিকা
   if (E.shifts.length) {
-    h += '<div class="tw"><table class="t"><tr><th>শিফট</th><th>তারিখ</th><th>শুরু</th><th>শেষ</th><th style="text-align:right">প্রার্থী</th><th></th></tr>' +
+    h += '<div class="tw"><table class="t"><tr><th>শিফট</th><th>তারিখ</th><th>শুরু</th><th>শেষ</th><th>কতজন চান</th><th style="text-align:right">প্রার্থী</th><th></th></tr>' +
       E.shifts.map(function (x, i) {
         var n = C.c[x.id] || 0, over = cap && n > cap, dis = sec ? '' : ' disabled';
         return '<tr><td><input class="in" value="' + esc(x.name) + '" oninput="SHF.edit.shifts[' + i + '].name=this.value" onchange="shDraw()"' + dis + '>' +
@@ -2406,9 +2406,14 @@ function shDraw() {
           '<td><input class="in" type="date" value="' + esc(x.date) + '" onchange="SHF.edit.shifts[' + i + '].date=this.value;shDraw()"' + dis + '></td>' +
           '<td><input class="in" type="time" value="' + esc(x.start) + '" onchange="SHF.edit.shifts[' + i + '].start=this.value;shDraw()"' + dis + '></td>' +
           '<td><input class="in" type="time" value="' + esc(x.end) + '" onchange="SHF.edit.shifts[' + i + '].end=this.value;shDraw()"' + dis + '></td>' +
-          '<td style="text-align:right;white-space:nowrap"><b style="color:' + (over ? 'var(--bad)' : 'inherit') + '">' + N(n) + '</b> / ' + N(cap) + (over ? '<div class="tiny" style="color:var(--bad)">' + N(n - cap) + ' জনের আসন নেই</div>' : '') + '</td>' +
+          '<td><input class="in" type="number" min="0" step="1" style="max-width:120px" placeholder="নিজে" title="এই শিফটে কতজন প্রার্থী চান — ফাঁকা রাখলে বাকিরা সমান ভাগে" value="' + esc(x.target || '') + '" onchange="SHF.edit.shifts[' + i + '].target=Math.max(0,Math.floor(+this.value||0));shDraw()"' + dis + '></td>' +
+          '<td style="text-align:right;white-space:nowrap"><b style="color:' + (over ? 'var(--bad)' : 'inherit') + '">' + N(n) + '</b> / ' + N(cap) + (over ? '<div class="tiny" style="color:var(--bad)">' + N(n - cap) + ' জনের আসন নেই</div>' : '') +
+          (+x.target && n !== +x.target ? '<div class="tiny">চাওয়া ' + N(x.target) + ' থেকে ' + (n > x.target ? '+' : '−') + N(Math.abs(n - x.target)) + '</div>' : '') + '</td>' +
           '<td>' + (sec ? '<button class="btn sm ghost" onclick="shDel(' + i + ')" title="শিফট মুছুন">' + icon('trash') + '</button>' : '') + '</td></tr>';
       }).join('') + '</table></div>';
+    var tSum = E.shifts.reduce(function (t, x) { return t + (+x.target || 0); }, 0), tAll = E.shifts.every(function (x) { return +x.target; });
+    h += '<div class="tiny" style="margin-top:6px">"কতজন চান"-এ সংখ্যা দিয়ে "নিজে ভাগ করো" চাপুন — দলগুলো সেই সংখ্যার যত কাছে সম্ভব ভাগ হবে (একই শ্রেণি-বিষয় এক শিফটে থাকে, তাই একদম হুবহু না-ও মিলতে পারে)। ফাঁকা ঘরের শিফটগুলো বাকিদের সমান ভাগে পায়।' +
+      (tSum ? ' চাওয়ার যোগফল <b>' + N(tSum) + '</b>, প্রার্থী <b>' + N(st.approved) + '</b>' + (tAll && tSum !== st.approved ? ' — <span style="color:var(--bad)">' + N(Math.abs(st.approved - tSum)) + ' জন ' + (tSum < st.approved ? 'বেশি (কোথাও তো যেতে হবে)' : 'কম') + '</span>' : '') + '।' : '') + '</div>';
   } else h += '<div class="empty" style="padding:14px">এখনো শিফট নেই — সবার পরীক্ষা সেটিংসের একটাই সময়ে।' + (sec ? ' শিফট করতে "শিফট যোগ" চাপুন।' : '') + '</div>';
   if (sec) h += '<div class="btns" style="margin-top:10px"><button class="btn sm" onclick="shAdd()">' + icon('plus') + 'শিফট যোগ</button>' +
     (E.shifts.length > 1 ? '<button class="btn sm gold" onclick="shAuto()">⚖️ নিজে ভাগ করো</button>' : '') + '</div>';
@@ -2447,17 +2452,48 @@ function shDel(i) {
   var go = function () { E.shifts.splice(i, 1); Object.keys(E.map).forEach(function (k) { if (E.map[k] === x.id) delete E.map[k]; }); shDraw(); };
   if (n) confirmBox('শিফট মুছবেন?', '"' + esc(x.name) + '"-এ ' + N(n) + ' জন আছেন — তাঁদের দলগুলোর শিফট ফাঁকা হবে (সেভ করার আগে অন্য শিফট দিন)।', 'মুছুন').then(function (ok) { if (ok) go(); }); else go();
 }
-// বড় দল আগে → যে শিফটে এখন সবচেয়ে কম প্রার্থী সেখানে (আলাদা করে দেওয়াদের তাঁদের শিফটে ধরে)
+// লক্ষ্য: হাতে দেওয়া "কতজন চান", ফাঁকা শিফটগুলো বাকিদের সমান ভাগ। বড় দল আগে, যেখানে লক্ষ্যের সবচেয়ে বেশি ফাঁকা;
+// তারপর দল সরিয়ে/অদলবদল করে লক্ষ্যের আরও কাছে (আলাদা করে দেওয়াদের তাঁদের শিফটে ধরে)
+function shTargets(E) {
+  var total = SHF.st.approved || 0, tg = {}, fixed = 0, free = [];
+  E.shifts.forEach(function (x) { if (+x.target) { tg[x.id] = +x.target; fixed += +x.target; } else free.push(x.id); });
+  var rest = Math.max(0, total - fixed);
+  free.forEach(function (id) { tg[id] = rest / free.length; });
+  return tg;
+}
 function shAuto() {
   var E = shEdit(); if (E.shifts.length < 2) return;
-  var load = {}; E.shifts.forEach(function (x) { load[x.id] = 0; });
+  var ids = E.shifts.map(function (x) { return x.id; }), tg = shTargets(E);
+  var load = {}; ids.forEach(function (id) { load[id] = 0; });
   (SHF.st.own || []).forEach(function (o) { if (o.shiftId in load) load[o.shiftId]++; });
-  var G = (SHF.st.groups || []).slice().sort(function (a, b) { return (b.n - (b.own || 0)) - (a.n - (a.own || 0)); });
+  var size = function (g) { return g.n - (g.own || 0); };
+  var G = (SHF.st.groups || []).slice().sort(function (a, b) { return size(b) - size(a); });
   var map = {};
   G.forEach(function (g) {
-    var best = E.shifts.map(function (x) { return x.id; }).sort(function (a, b) { return load[a] - load[b]; })[0];
-    map[g.key] = best; load[best] += g.n - (g.own || 0);
+    var best = ids.slice().sort(function (a, b) { return (tg[b] - load[b]) - (tg[a] - load[a]) || load[a] - load[b]; })[0];
+    map[g.key] = best; load[best] += size(g);
   });
+  var err = function (id, l) { return Math.abs(l - tg[id]); };
+  for (var round = 0; round < 50; round++) {
+    var bestGain = 0, act = null;
+    G.forEach(function (g, gi) {
+      var a = map[g.key], n = size(g); if (!n) return;
+      ids.forEach(function (b) {   // সরানো
+        if (b === a) return;
+        var gain = err(a, load[a]) + err(b, load[b]) - err(a, load[a] - n) - err(b, load[b] + n);
+        if (gain > bestGain + 1e-9) { bestGain = gain; act = [g, b]; }
+      });
+      G.forEach(function (h, hi) {  // অদলবদল
+        if (hi <= gi) return;
+        var b = map[h.key], m = size(h); if (b === a || n === m) return;
+        var gain = err(a, load[a]) + err(b, load[b]) - err(a, load[a] - n + m) - err(b, load[b] - m + n);
+        if (gain > bestGain + 1e-9) { bestGain = gain; act = [g, b, h, a]; }
+      });
+    });
+    if (!act) break;
+    load[map[act[0].key]] -= size(act[0]); load[act[1]] += size(act[0]); map[act[0].key] = act[1];
+    if (act[2]) { load[act[1]] -= size(act[2]); load[act[3]] += size(act[2]); map[act[2].key] = act[3]; }
+  }
   var cap = SHF.st.capacity || 0, over = E.shifts.filter(function (x) { return cap && load[x.id] > cap; });
   var apply = function () { E.map = map; shDraw(); toast('ভাগ হয়েছে — দেখে "শিফট সেভ" চাপুন' + (over.length ? ' · ⚠️ ' + N(over.length) + 'টা শিফটে আসন কম' : ''), 5000); };
   var had = Object.keys(E.map).filter(function (k) { return E.map[k]; }).length;
@@ -2470,7 +2506,7 @@ function shSave(btn) {
   var go = function () {
     busy(btn, callServer('apiShiftSave', [{ shifts: E.shifts, map: E.map }])).then(function (st) {
       SHF.st = st; SHF.edit = null; shDraw();
-      S.boot.settings.shifts = st.shifts.map(function (x) { return { id: x.id, name: x.name, date: x.date, start: x.start, end: x.end }; }); S.boot.settings.shiftMap = st.map;
+      S.boot.settings.shifts = st.shifts.map(function (x) { return { id: x.id, name: x.name, date: x.date, start: x.start, end: x.end, target: x.target }; }); S.boot.settings.shiftMap = st.map;
       if (st.shifts.length && st.base) { S.boot.settings.examDate = st.base.examDate; S.boot.settings.examStart = st.base.examStart; S.boot.settings.examEnd = st.base.examEnd; }
       toast('শিফট সেভ হয়েছে' + (st.moved ? ' · ' + N(st.moved) + ' জনের শিফট বদলেছে — আসন আবার সাজান' : ''), 6000);
       seLoad(); reload();
