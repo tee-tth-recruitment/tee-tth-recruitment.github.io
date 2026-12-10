@@ -275,7 +275,7 @@ window.addEventListener('resize', fit);
 function showAdmit(d) {
   document.title = 'প্রবেশপত্র — রোল ' + N(d.roll);
   root.innerHTML = '<div class="bar scr"><button class="pr" onclick="location.hash=TOK">← আমার আবেদন</button><b>প্রবেশপত্র · রোল ' + esc(d.rollBn) + '</b><button class="dl" id="dl">⬇ প্রবেশপত্র ডাউনলোড (PDF)</button><button class="pr" onclick="window.print()">🖨 প্রিন্ট</button></div>' +
-    (d.seat ? '<div class="seatb scr"><small>আপনার পরীক্ষার কক্ষ</small><b>' + (d.seat.floor ? esc(d.seat.floor) + ' তলা · ' : '') + 'কক্ষ ' + esc(d.seat.room) + '</b></div>' : '') +
+    (d.seat ? '<div class="seatb scr"><small>আপনার পরীক্ষার কক্ষ</small><b>' + (d.seat.floor ? esc(d.seat.floor) + ' তলা · ' : '') + 'কক্ষ ' + esc(d.seat.room) + '</b></div>' : d.seatLater ? '<div class="seatb scr"><small>আপনার পরীক্ষার কক্ষ</small><b>কেন্দ্রে এসে জেনে নিন</b></div>' : '') +
     '<div class="tip scr">📌 প্রবেশপত্র <b>প্রিন্ট করে</b> পরীক্ষায় আনতে হবে — মোবাইলে দেখানো গ্রহণযোগ্য নয়। A4 কাগজে এক পাতায় প্রিন্ট করুন, QR কোড ভাঁজ করবেন না।</div>' +
     '<div class="wrap"><div class="scale">' + admitHtml(d) + '</div></div>';
   fit();
