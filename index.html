@@ -2725,9 +2725,11 @@ function atDraw() {
   var hb = h;
   // ৫) ডিউটির তালিকা
   h += '<div class="card"><h3>' + icon('id') + 'ডিউটির তালিকা (কক্ষ পরিদর্শক)<span class="sp"></span><button class="btn sm" onclick="atDutyPrint()">' + icon('dl') + 'ছাপা</button></h3>' +
-    '<div class="tw"><table class="t">' + (a.rooms || []).map(function (r) {
-      return '<tr><td style="white-space:nowrap">' + esc(N((r.floor ? r.floor + ' তলা, ' : '') + 'কক্ষ ' + r.name)) + '</td><td><input class="in" data-room="' + r.id + '" value="' + esc((a.dutyNames || {})[r.id] || '') + '" placeholder="পরিদর্শকের নাম (একাধিক হলে কমা দিয়ে)"></td></tr>';
-    }).join('') + '</table></div><button class="btn pri" style="margin-top:10px" onclick="atSaveDuty(this)">সেভ</button></div>';
+    '<div class="tw"><table class="t">' + atDutyGroups().map(function (g) {
+      return (g.shift ? '<tr><td colspan="2" style="padding-top:14px"><b style="color:var(--acc)">' + esc(g.shift) + '</b> <span class="tiny">' + esc(g.time || '') + '</span></td></tr>' : '') + g.rows.map(function (r) {
+        return '<tr><td style="white-space:nowrap">' + esc(N((r.floor ? r.floor + ' তলা, ' : '') + 'কক্ষ ' + r.name)) + (r.reserve ? ' <span class="chip">বাড়তি</span>' : '') + '</td><td><input class="in" data-room="' + r.id + '" value="' + esc(atDutyName(r)) + '" placeholder="পরিদর্শকের নাম (একাধিক হলে কমা দিয়ে)"></td></tr>';
+      }).join('');
+    }).join('') + '</table></div><div class="btns" style="margin-top:10px"><button class="btn pri" onclick="atSaveDuty(this)">সেভ</button>' + (atDutyGroups().length > 1 ? '<button class="btn" onclick="atDutyCopy()">১ম শিফটের নামগুলো ২য় শিফটেও বসাও</button>' : '') + '</div></div>';
   $('atBox').innerHTML = h;
   if (lim) { $('atBox').innerHTML = hb; } else if (canSec()) { var q = qrcode(0, 'M'); q.addData(dutyUrl()); q.make(); $('atQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
   $('atQ').oninput = function () { AT.f.q = this.value; atList(); };
@@ -2778,13 +2780,28 @@ function atSaveDuty(btn) {
   var m = {}; document.querySelectorAll('[data-room]').forEach(function (i) { m[i.getAttribute('data-room')] = i.value.trim(); });
   busy(btn, callServer('apiSaveDuty', [m])).then(function (r) { AT.adm.dutyNames = r; toast('সেভ হয়েছে'); });
 }
+// শিফট ধরে ভাগ (সার্ভারের dutyRooms; পুরনো সার্ভারে rooms)
+function atDutyGroups() {
+  var L = AT.adm.dutyRooms || AT.adm.rooms || [], G = [], by = {};
+  L.forEach(function (r) { var k = r.shift || ''; if (!by[k]) { by[k] = { shift: k, time: r.shiftTime || '', rows: [] }; G.push(by[k]); } by[k].rows.push(r); });
+  return G;
+}
+function atDutyName(r) { var m = AT.adm.dutyNames || {}; return m[r.id] != null ? m[r.id] : (m[String(r.id).split(':').pop()] || ''); }
+function atDutyCopy() {
+  var G = atDutyGroups(); if (G.length < 2) return;
+  var first = {}; G[0].rows.forEach(function (r) { var i = document.querySelector('[data-room="' + r.id + '"]'); first[String(r.id).split(':').pop()] = i ? i.value : ''; });
+  G.slice(1).forEach(function (g) { g.rows.forEach(function (r) { var i = document.querySelector('[data-room="' + r.id + '"]'); if (i && !i.value.trim()) i.value = first[String(r.id).split(':').pop()] || ''; }); });
+  toast('খালি ঘরগুলোতে ১ম শিফটের নাম বসেছে — দেখে "সেভ" চাপুন');
+}
 function atDutyPrint() {
   var a = AT.adm, w = window.open('', '_blank'); if (!w) return toast('পপ-আপ চালু করুন');
-  var rows = (a.rooms || []).map(function (r, i) { return '<tr style="height:12mm"><td>' + N(i + 1) + '</td><td><b>' + esc(N((r.floor ? r.floor + ' তলা, ' : '') + 'কক্ষ ' + r.name)) + '</b></td><td>' + esc((a.dutyNames || {})[r.id] || '') + '</td><td>' + N(r.cap) + '</td><td></td></tr>'; }).join('');
-  w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>ডিউটির তালিকা</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700;800&display=swap" rel="stylesheet"><style>' + SE_CSS + '</style></head><body><div class="pg">' +
-    '<div class="hd"><div><h1>' + esc(S.boot.settings.examTitle) + '</h1><h2>ডিউটির তালিকা (কক্ষ পরিদর্শক) · ডিউটি-কোড: ' + N(a.dutyCode || '—') + '</h2></div></div>' +
-    '<table><tr><th style="width:10mm">ক্রম</th><th>কক্ষ</th><th>পরিদর্শক</th><th style="width:18mm">আসন</th><th style="width:40mm">সই</th></tr>' + rows + '</table>' +
-    '<div class="ft"><span>স্ক্যানের লিংক: ' + esc(dutyUrl()) + '</span><span>' + esc(S.boot.settings.orgNames) + '</span></div></div>' +
+  var pages = atDutyGroups().map(function (g) {
+    var rows = g.rows.map(function (r, i) { return '<tr style="height:12mm"><td>' + N(i + 1) + '</td><td><b>' + esc(N((r.floor ? r.floor + ' তলা, ' : '') + 'কক্ষ ' + r.name)) + '</b>' + (r.reserve ? ' (বাড়তি)' : '') + '</td><td>' + esc(atDutyName(r)) + '</td><td>' + N(r.cap) + '</td><td></td></tr>'; }).join('');
+    return '<div class="pg"><div class="hd"><div><h1>' + esc(S.boot.settings.examTitle) + '</h1><h2>ডিউটির তালিকা (কক্ষ পরিদর্শক) · ডিউটি-কোড: ' + N(a.dutyCode || '—') + '</h2></div>' + (g.shift ? '<div class="big" style="font-size:18pt">' + esc(g.shift) + '<div style="font-size:10pt;font-weight:600;color:#55607a">' + esc(g.time) + '</div></div>' : '') + '</div>' +
+      '<table><tr><th style="width:10mm">ক্রম</th><th>কক্ষ</th><th>পরিদর্শক</th><th style="width:18mm">আসন</th><th style="width:40mm">সই</th></tr>' + rows + '</table>' +
+      '<div class="ft"><span>স্ক্যানের লিংক: ' + esc(dutyUrl()) + '</span><span>' + esc(S.boot.settings.orgNames) + '</span></div></div>';
+  }).join('');
+  w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>ডিউটির তালিকা</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700;800&display=swap" rel="stylesheet"><style>' + SE_CSS + '</style></head><body>' + pages +
     '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
   w.document.close();
 }
