@@ -2705,6 +2705,8 @@ function atDraw() {
     '<div class="tiny" style="margin-top:8px">শিক্ষকরা ফোনে এই লিংক বা QR খুলে কোড ও নিজের নাম দিয়ে ঢুকবেন, কক্ষ বাছবেন। নতুন কোড দিলে পুরনো কোডে ঢোকা সবাই বের হয়ে যাবেন।</div></div></div></div>';
   if (!lim && !canSec()) h = lockCard('স্ক্যান চালু/বন্ধ ও ডিউটি-কোড', '<div style="margin-bottom:8px">স্ক্যান এখন: ' + (sc.on ? '<span class="chip ok">চালু · ' + esc(sc.eventName) + ' · ' + hm(sc.until) + ' পর্যন্ত</span>' : '<span class="chip bad">বন্ধ</span>') + '</div>');
   if (lim) h = '<div class="note" style="margin-bottom:14px">আপনার বিভাগের প্রার্থীদের উপস্থিতি দেখাচ্ছে। স্ক্যান চালু/বন্ধ ও ডিউটির অংশ শুধু সব বিভাগের ব্যবহারকারীরা দেখেন।</div>';
+  // ২ক) ডিউটির ফোন — কোথায় স্ক্যান জমে আছে
+  if (!lim && sc.on && (d.phones || []).length) h += atPhones(d.phones);
   // ৩) সরাসরি গণনা
   var tp = 0, tt = 0; (d.rooms || []).forEach(function (r) { tp += r.present; tt += r.total; });
   h += '<div class="card"><h3>' + icon('users') + 'কক্ষ ধরে উপস্থিতি<span class="sp"></span><div class="tabs" style="margin:0">' + Object.keys(a.events).map(function (k) {
@@ -2872,6 +2874,23 @@ function atCancel(btn) {
     if (!x) return;
     busy(btn, callServer('apiBulk', ['cancel', keys, { reason: x.reason }])).then(function (r) { AT.sel = {}; atLoad(); toast(N(r.ok) + 'জন বাতিল' + (r.fail ? ' · ' + N(r.fail) + 'টি হয়নি' : '')); });
   });
+}
+
+// ডিউটির ফোনগুলো: শেষ সাড়া, ফোনে জমে থাকা স্ক্যান (নেট না থাকলে ফোনে জমে, নেট এলে নিজে যায়)
+function atPhones(L) {
+  var now = Date.now(), nm = {};
+  ((AT.adm && AT.adm.dutyRooms) || []).forEach(function (r) { nm[r.id] = (r.shift ? r.shift + ' · ' : '') + r.name; });
+  L = L.slice().sort(function (a, b) { return (b.q || 0) - (a.q || 0) || a.t - b.t; });
+  var stuck = 0, late = 0;
+  var rows = L.map(function (p) {
+    var ago = Math.round((now - p.t) / 60000), q = p.q;
+    if (q > 0) stuck += q; if (ago >= 3) late++;
+    return '<tr><td>' + esc(p.by) + '</td><td>' + esc(nm[p.rm] || p.rm || '—') + '</td><td>' + (ago < 1 ? 'এইমাত্র' : N(ago) + ' মিনিট আগে') + (ago >= 3 ? ' <span class="chip bad">সাড়া নেই</span>' : '') + '</td><td style="text-align:right">' +
+      (q === null ? '<span class="tiny">পুরনো পাতা — রিফ্রেশ করতে বলুন</span>' : q > 0 ? '<span class="chip bad">' + N(q) + 'টা জমে আছে</span>' : '<span class="chip ok">সব পৌঁছেছে</span>') + '</td></tr>';
+  }).join('');
+  return '<div class="card"><h3>' + icon('users') + 'ডিউটির ফোন<span class="sp"></span>' + (stuck ? '<span class="chip bad">' + N(stuck) + 'টা স্ক্যান ফোনে জমে আছে</span>' : '<span class="chip ok">কোনো ফোনে কিছু জমে নেই</span>') + '</h3>' +
+    '<div class="tiny" style="margin-bottom:8px">নেট না থাকলে স্ক্যান ফোনেই জমা থাকে, মোছে না — নেট এলে নিজে চলে আসে। "জমে আছে" বা "সাড়া নেই" দেখালে ওই শিক্ষককে বলুন: ডিউটি-পাতা খোলা রাখুন, নেট চালু করুন (ওয়াই-ফাই/ডেটা), দরকারে পাতা রিফ্রেশ করুন। পাতা বন্ধ বা লগ-আউট করবেন না, ব্রাউজারের ডেটা মুছবেন না।</div>' +
+    '<div class="tw"><table class="t"><tr><th>শিক্ষক</th><th>কক্ষ</th><th>শেষ সাড়া</th><th style="text-align:right">ফোনে</th></tr>' + rows + '</table></div></div>';
 }
 
 /* ═════════════ নম্বর তোলা — শ্রেণি-বিষয় ধরে, Enter চাপলে সেভ হয়ে পরের রোলে ═════════════ */
