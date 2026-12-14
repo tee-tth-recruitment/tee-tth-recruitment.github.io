@@ -3628,7 +3628,7 @@ function trCsv(btn) {
 }
 
 /* ═════════════ প্যানেল — সেটআপ, প্যানেলের পাতা, কাগজের নম্বর তোলা, গড় ও মেধাক্রম ═════════════ */
-var PN = { adm: null, panels: null, crit: null, mode: 'room', board: null, off: null, dirty: false, sheetDay: '', sheetPer: true };
+var PN = { adm: null, panels: null, crit: null, mode: 'room', board: null, off: null, dirty: false, sheetDay: '', sheetPer: true, slipLay: '2x4', slipPages: 5 };
 
 function page_panel() {
   return '<div class="ph"><h2>প্যানেলের নম্বর</h2><span class="sp"></span><button class="btn sm" onclick="pnLoad(this)">' + icon('renew') + 'হালনাগাদ</button></div><div id="pnBox"><div class="loading"><span class="spin"></span></div></div>' +
@@ -3806,13 +3806,13 @@ function pnMemKey(e, i) {
 function pnMemDel(i, k) { PN.panels[i].members.splice(k, 1); PN.dirty = true; pnDraw(); }
 
 /* ---------- ছাপা / ডাউনলোড: প্যানেলের তালিকা, মানদণ্ড, প্যানেলের নম্বরের কাগজ ---------- */
-function pnWin(title, body, land) {
+function pnWin(title, body, land, extra) {
   var w = window.open('', '_blank'); if (!w) { toast('পপ-আপ চালু করুন'); return; }
   var css = SE_CSS + (land ? '@page{size:A4 landscape;margin:10mm}' : '') +
     'thead{display:table-header-group}tr{page-break-inside:avoid}.meta{display:flex;flex-wrap:wrap;gap:2mm 8mm;margin:0 0 3mm;font-size:10.5pt}.meta b{color:#13265a}' +
     '.sig{display:flex;justify-content:space-between;gap:10mm;margin-top:10mm;font-size:10pt}.sig div{flex:1;border-top:.6pt solid #1b2333;padding-top:1.5mm;text-align:center}' +
     '.mk td{height:9mm}.mk th.c{text-align:center;font-size:8.5pt;line-height:1.25}.mk th.c small{display:block;font-weight:400;color:#55607a}.tot{background:#f6f8fc}' +
-    '.ft{display:flex;justify-content:space-between;font-size:8.5pt;color:#7a8399;margin-top:3mm}.ln{display:inline-block;min-width:60mm;border-bottom:.6pt solid #1b2333}';
+    '.ft{display:flex;justify-content:space-between;font-size:8.5pt;color:#7a8399;margin-top:3mm}.ln{display:inline-block;min-width:60mm;border-bottom:.6pt solid #1b2333}' + (extra || '');
   w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>' + esc(title) + '</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700;800&display=swap" rel="stylesheet"><style>' + css + '</style></head><body>' + body +
     '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
   w.document.close();
@@ -3865,7 +3865,11 @@ function pnSheetHtml() {
     '<div class="btns" style="align-items:center"><select class="in" style="width:auto" onchange="PN.sheetDay=this.value"><option value="">সব দিন</option>' +
     days.map(function (d) { return '<option value="' + d + '"' + (PN.sheetDay === d ? ' selected' : '') + '>' + esc(N(b.days[d])) + '</option>'; }).join('') + '</select>' +
     '<label class="tiny" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox"' + (PN.sheetPer ? ' checked' : '') + ' onchange="PN.sheetPer=this.checked"> প্রতি সদস্যের আলাদা কপি (নাম ছাপা)</label>' +
-    '<button class="btn sm pri" onclick="pnSheetPrint(this)">' + icon('dl') + 'ছাপা / PDF</button></div></div>';
+    '<button class="btn sm pri" onclick="pnSheetPrint(this)">' + icon('dl') + 'ছাপা / PDF</button></div>' +
+    '<div style="margin-top:14px"><b>✂️ হাতে লেখার খালি স্লিপ</b><div class="tiny" style="margin:2px 0 8px">এক পাতায় কয়েকটা কেটে আলাদা করার স্লিপ — প্যানেল-সদস্য নিজে প্রার্থীর নাম, রোল, শ্রেণি, বিষয়, তারিখ লিখে প্রতিটা মানদণ্ডে নম্বর দেবেন। QR স্ক্যান না চললে বা বাড়তি প্রার্থীর জন্য।</div>' +
+    '<div class="btns" style="align-items:center"><select class="in" style="width:auto" onchange="PN.slipLay=this.value">' + [['2x3', 'পাতায় ৬টি (২ × ৩) — বড় ঘর'], ['2x4', 'পাতায় ৮টি (২ × ৪)'], ['3x3', 'পাতায় ৯টি (৩ × ৩)'], ['3x4', 'পাতায় ১২টি (৩ × ৪) — ছোট ঘর']].map(function (o) { return '<option value="' + o[0] + '"' + (PN.slipLay === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+    '<label class="tiny" style="display:flex;align-items:center;gap:6px">পাতা <input class="in" style="width:70px" type="number" min="1" max="50" value="' + PN.slipPages + '" onchange="PN.slipPages=Math.max(1,Math.min(50,+this.value||1))"></label>' +
+    '<button class="btn sm pri" onclick="pnSlipPrint()">' + icon('dl') + 'ছাপা / PDF</button></div></div></div>';
 }
 function pnSheetPrint(btn) {
   if (!PN.board) { busy(btn, callServer('apiPanelBoard')).then(function (b) { PN.board = b; pnBoardDraw(); pnSheetPrint(); }); return; }
@@ -3891,6 +3895,33 @@ function pnSheetPrint(btn) {
   if (!pages.length) return toast(day ? 'এই দিনে কোনো প্যানেলের প্রার্থী নেই' : 'কোনো প্যানেলে শ্রেণি-বিষয় দেওয়া নেই', 5000);
   if (PN.dirty) toast('প্যানেলের বদল এখনো সেভ হয়নি — কাগজে এখনকার সাজানোই এসেছে', 5000);
   pnWin('প্যানেলের নম্বরপত্র', pages.join(''), true);
+}
+
+/* ---------- হাতে লেখার খালি স্লিপ: এক A4-এ ২/৩ কলাম × ৩/৪ সারি ---------- */
+function pnSlipPrint() {
+  var lay = PN.slipLay.split('x'), c = +lay[0], rw = +lay[1], per = c * rw, crit = PN.crit;
+  var tot = crit.reduce(function (s, x) { return s + (+x.max || 0); }, 0);
+  var fs = { '2x3': 10.5, '2x4': 8.7, '3x3': 8.5, '3x4': 7.6 }[PN.slipLay] || 9;
+  var title = (PN.board && PN.board.title) || (S.boot.settings && S.boot.settings.examTitle) || '';
+  var f = function (l, w) { return '<div class="f"' + (w ? ' style="flex:' + w + '"' : '') + '><span>' + l + '</span><i></i></div>'; };
+  var one = '<div class="sl"><div class="st"><b>মূল্যায়ন স্লিপ</b><span>প্রশিক্ষণ ও ডেমো ক্লাস</span></div><div class="sx">' + esc(title) + '</div>' +
+    '<div class="fr">' + f('প্রার্থীর নাম:') + '</div>' +
+    '<div class="fr">' + f('রোল:') + f('তারিখ:') + '</div>' +
+    '<div class="fr">' + f('শ্রেণি:') + f('বিষয়:', 1.4) + '</div>' +
+    '<table><tr><th>মানদণ্ড</th><th class="n">পূর্ণমান</th><th class="n">প্রাপ্ত</th></tr>' +
+    crit.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="n">' + N(x.max) + '</td><td></td></tr>'; }).join('') +
+    '<tr class="tt"><td><b>মোট</b></td><td class="n"><b>' + N(tot) + '</b></td><td></td></tr></table>' +
+    '<div class="fr sg">' + f('প্যানেল-সদস্যের নাম ও স্বাক্ষর:') + '</div></div>';
+  var page = '<div class="pg sp" style="grid-template-columns:repeat(' + c + ',1fr);grid-template-rows:repeat(' + rw + ',1fr)">' + new Array(per + 1).join(one) + '</div>';
+  var css = '@page{size:A4;margin:7mm}body{font-size:' + fs + 'pt}' +
+    '.sp{display:grid;height:282mm;gap:0;page-break-after:always;overflow:hidden}.sp:last-child{page-break-after:auto}' +
+    '.sl{border:.7pt dashed #8a93a8;padding:2.4mm 3mm;display:flex;flex-direction:column;overflow:hidden;min-height:0}.sl>*{flex-shrink:0}' +
+    '.st{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1pt solid #13265a;padding-bottom:.8mm}.st b{font-size:1.15em;color:#13265a}.st span{font-size:.85em;color:#55607a;font-weight:600}' +
+    '.sx{font-size:.75em;color:#7a8399;margin:.4mm 0 .6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '.fr{display:flex;gap:3mm;margin-top:1.6mm}.f{flex:1;display:flex;align-items:flex-end;gap:1mm;min-width:0}.f span{white-space:nowrap;font-weight:600}.f i{flex:1;border-bottom:.6pt solid #1b2333;height:1.2em}' +
+    '.sl table{margin-top:1.8mm}.sl th,.sl td{padding:.5mm 1.4mm;font-size:.9em;line-height:1.2}.sl th{background:#eef2f9}.sl .n{width:13mm;text-align:center}.sl td:last-child{width:14mm}.sl .tt td{background:#f6f8fc}' +
+    '.sg{margin-top:auto;padding-top:2.4mm}' + (rw >= 4 ? '.sx{display:none}.fr{margin-top:1.1mm}.sl th,.sl td{padding:.25mm 1.4mm}.sl table{margin-top:1.3mm}.sg{padding-top:1.6mm}' : '');
+  pnWin('মূল্যায়ন স্লিপ', new Array(PN.slipPages + 1).join(page), false, css);
 }
 
 /* ═════════════ ডেমো ক্লাস ও নিয়োগ — সারি, ডেমো দেওয়া, ফল, শিক্ষক-ভান্ডার, শাখা ও ইমেইল ═════════════ */
