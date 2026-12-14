@@ -1173,7 +1173,7 @@ function page_applicants() {
   // ফলাফল ও প্রতিষ্ঠান (প্রতিষ্ঠানের নাম প্রার্থীরা নিজের মতো লেখেন — তালিকা থেকে বাছুন, অথবা নামের অংশ লিখে খুঁজুন)
   var insts = instGroups(A);
   h += '<div class="bar mf"><select class="sel" id="amail"><option value="">সব (ইমেইল)</option>' + [['1', 'ইমেইল গেছে'], ['no', 'ইমেইল পাননি (বাকি + নেই)'], ['0', 'ইমেইল বাকি'], ['-1', 'ইমেইল ঠিকানা নেই']].map(function (r) { return '<option value="' + r[0] + '"' + (af.mail === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
-    '<select class="sel" id="ares"><option value="">সব ফলাফল</option>' + [['pass', 'উত্তীর্ণ'], ['wait', 'অপেক্ষমাণ'], ['fail', 'অনুত্তীর্ণ'], ['absent', 'অনুপস্থিত'], ['none', 'ফলাফল হয়নি']].map(function (r) { return '<option value="' + r[0] + '"' + (af.res === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
+    '<select class="sel" id="ares"><option value="">সব ফলাফল</option>' + [['pass', 'উত্তীর্ণ'], ['wait', 'অপেক্ষমাণ'], ['fail', 'অনুত্তীর্ণ'], ['absent', 'অনুপস্থিত'], ['hold', 'প্রক্রিয়াধীন'], ['none', 'ফলাফল হয়নি']].map(function (r) { return '<option value="' + r[0] + '"' + (af.res === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
     '<select class="sel" id="ainst"><option value="">সব প্রতিষ্ঠান (' + N(insts.length) + ')</option>' + insts.map(function (g) { return '<option value="' + esc(g.k) + '"' + (af.inst === g.k ? ' selected' : '') + '>' + esc(g.name) + ' · ' + N(g.n) + '</option>'; }).join('') + '</select>' +
     '<input class="in" id="ainq" placeholder="প্রতিষ্ঠানের নামের অংশ লিখে খুঁজুন (যেমন ঢাকা কলেজ)" value="' + esc(af.instq) + '"></div>';
   // ঠিকানা: এলাকা নিজে চেনা (বাংলা/ইংরেজি নানা বানান এক এলাকায়) + ঠিকানার অংশ লিখে খোঁজা; শিফট থাকলে শিফট
@@ -2940,7 +2940,7 @@ function mkDraw() {
   var h = '<div class="card"><h3>' + icon('edit') + esc(d.sub.cls + ' — ' + d.sub.subject) + '<span class="sp"></span>' +
     (d.final ? '<span class="chip ok">ফল চূড়ান্ত — বদল বন্ধ</span>' : '<span class="chip info" id="mkCnt"></span>') + '</h3>' +
     '<div class="tiny">মোট নম্বর <b>' + N(d.sub.total) + '</b>। নম্বর লিখে Enter চাপুন — সেভ হয়ে পরের রোলে যাবে। ভুল হলে আবার লিখে Enter; আগের নম্বর নম্বর-খাতায় থেকে যায়। ০.৫-এর মতো ভগ্নাংশও দেওয়া যায়।' +
-    (d.final ? '<br>এই শ্রেণি-বিষয়ের ফল চূড়ান্ত, তাই নম্বর বদলানো যাবে না। বদলাতে হলে "ফলাফল" পাতা থেকে আগে খুলতে হবে।' : '') + '</div>' +
+    (d.final ? '<br>এই শ্রেণি-বিষয়ের ফল চূড়ান্ত, তাই নম্বর বদলানো যাবে না। বদলাতে হলে "ফলাফল" পাতা থেকে আগে খুলতে হবে।' + (L.some(function (p) { return p.hold; }) ? ' শুধু <b>প্রক্রিয়াধীন</b> (খাতা পরে পাওয়া) প্রার্থীদের ঘর খোলা — নম্বর দিয়ে "ফলাফল" পাতায় "ফল বসান" চাপুন।' : '') : '') + '</div>' +
     '<div class="pbar" style="margin:10px 0"><i id="mkBar"></i></div>' +
     '<div class="btns"><button class="btn sm" onclick="mkPrint()">' + icon('dl') + 'যাচাই-তালিকা ছাপা</button><span class="tiny" id="mkPend"></span></div></div>';
   h += '<div class="card"><h3>' + icon('check') + 'উপস্থিত <span class="chip">' + N(pres.length) + '</span></h3>' + mkTable(pres, d.final) + '</div>';
@@ -2961,7 +2961,7 @@ function mkTable(L, fin) {
   if (!L.length) return '<div class="empty">কেউ নেই।</div>';
   return '<div class="tw"><table class="t nostk"><tr><th>রোল</th><th>নাম</th><th style="width:130px">নম্বর</th><th style="width:36px"></th></tr>' + L.map(function (p) {
     return '<tr><td style="font-weight:800;color:var(--acc)">' + N(p.roll) + '</td><td>' + esc(p.name) + '</td>' +
-      '<td><input class="in mk" data-roll="' + p.roll + '" inputmode="decimal" autocomplete="off" value="' + (p.mk === null ? '' : p.mk) + '"' + (fin ? ' disabled' : '') + ' style="text-align:center;font-weight:700"></td>' +
+      '<td><input class="in mk" data-roll="' + p.roll + '" inputmode="decimal" autocomplete="off" value="' + (p.mk === null ? '' : p.mk) + '"' + (fin && !p.hold ? ' disabled' : '') + ' style="text-align:center;font-weight:700"></td>' +
       '<td id="ms' + p.roll + '" title="' + esc(p.by ? 'তুলেছেন: ' + p.by : '') + '">' + (p.mk !== null ? '<span style="color:var(--ok)">✓</span>' : '') + '</td></tr>';
   }).join('') + '</table></div>';
 }
@@ -3010,8 +3010,8 @@ function mkPrint() {
 }
 
 /* ═════════════ ফলাফল — ফলাফল-শিট, নির্বাচন (কাটমার্ক / উপর থেকে কতজন / হাতে), চূড়ান্ত, প্রকাশ, বার্তা ═════════════ */
-var RS = { st: null, sub: '', grp: null, rule: null, sel: {} };
-var RES_NAME = { pass: ['উত্তীর্ণ', 'ok'], wait: ['অপেক্ষমাণ', 'warn'], fail: ['অনুত্তীর্ণ', ''], absent: ['অনুপস্থিত', ''], missing: ['নম্বর বাকি', 'bad'], '': ['নিয়ম দেওয়া হয়নি', ''] };
+var RS = { st: null, sub: '', grp: null, rule: null, sel: {}, all: { mode: 'cut', pass: '', wait: '' }, hp: {} };
+var RES_NAME = { pass: ['উত্তীর্ণ', 'ok'], wait: ['অপেক্ষমাণ', 'warn'], fail: ['অনুত্তীর্ণ', ''], absent: ['অনুপস্থিত', ''], hold: ['প্রক্রিয়াধীন', 'warn'], missing: ['নম্বর বাকি', 'bad'], '': ['নিয়ম দেওয়া হয়নি', ''] };
 function resChip(r) { var x = RES_NAME[r] || RES_NAME['']; return '<span class="chip ' + x[1] + '">' + x[0] + '</span>'; }
 
 function page_result() {
@@ -3050,12 +3050,20 @@ function rsDraw() {
     '<div class="tiny" style="margin-bottom:10px">ছোট লিংক বসানো ও পোস্টার নামানো: <a href="#" onclick="go(\'links\');return false">লিংক ও QR</a> পাতা থেকে।</div>' +
     '<div class="btns"><button class="btn sm" onclick="copyText(resUrl())">' + icon('copy') + 'লিংক কপি</button><a class="btn sm" href="' + esc(resLong()) + '" target="_blank">' + icon('ext') + 'খুলে দেখুন</a></div>' +
     '<div class="tiny" style="margin-top:8px">প্রার্থী রোল ও আবেদনের মোবাইল নম্বর দিয়ে নিজের প্রবেশপত্র, ফল (নম্বর নয়) ও পরের সব খবর এক পাতায় দেখবেন। ফেসবুক পেজে এই লিংক দিন।</div></div></div></div>';
+  // ২ক) সবগুলোতে একই নিয়ম
+  var A = RS.all;
+  h += '<div class="card"><h3>' + icon('grid') + 'সবগুলোতে একই নিয়ম</h3><div class="tabs">' + [['cut', 'কাটমার্ক'], ['top', 'উপর থেকে কতজন']].map(function (m) {
+    return '<button class="' + (A.mode === m[0] ? 'on' : '') + '" onclick="RS.all.mode=\'' + m[0] + '\';rsDraw()">' + m[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="grid g3" style="align-items:end"><div class="fld"><label>' + (A.mode === 'cut' ? 'উত্তীর্ণ: অন্তত কত নম্বর' : 'উত্তীর্ণ: উপর থেকে কতজন') + '</label><input class="in" id="raP" inputmode="decimal" value="' + esc(A.pass) + '" oninput="RS.all.pass=enNum(this.value)"></div>' +
+    '<div class="fld"><label>' + (A.mode === 'cut' ? 'অপেক্ষমাণ: অন্তত কত নম্বর (না চাইলে খালি)' : 'অপেক্ষমাণ: তার পরের কতজন (না চাইলে খালি)') + '</label><input class="in" id="raW" inputmode="decimal" value="' + esc(A.wait) + '" oninput="RS.all.wait=enNum(this.value)"></div>' +
+    '<div class="fld"><button class="btn pri" style="width:100%" onclick="rsRuleAll(this)">সবগুলোতে বসাও</button></div></div>' +
+    '<div class="tiny">যেসব শ্রেণি-বিষয় এখনো চূড়ান্ত হয়নি, সবগুলোতে এই নিয়ম খসড়া হিসেবে বসবে (আগে হাতে বদলানো ফল থাকবে)। তারপর দরকার হলে কোনোটা খুলে আলাদা করে বদলান, আর প্রতিটায় "চূড়ান্ত করুন" চাপুন।</div></div>';
   // ৩) শ্রেণি-বিষয়ের তালিকা
   h += '<div class="card"><h3>' + icon('book') + 'শ্রেণি-বিষয় ধরে<span class="sp"></span><button class="btn sm" onclick="rsPrint(this)">' + icon('dl') + 'ফলাফল-শিট ছাপা</button>' +
     '<button class="btn sm" onclick="rsCsv(this)">' + icon('dl') + 'এক্সেল</button><button class="btn sm" onclick="rsPdf(this)">' + icon('dl') + 'PDF ড্রাইভে</button></h3>' +
     (d.subs.length ? '<div class="tw"><table class="t"><tr><th>শ্রেণি-বিষয়</th><th class="r">প্রার্থী</th><th class="r">উপস্থিত</th><th class="r">নম্বর তোলা</th><th class="r">উত্তীর্ণ</th><th class="r">অপেক্ষমাণ</th><th></th></tr>' +
     d.subs.map(function (x) {
-      var c = x.c, chip = x.final ? '<span class="chip ok">চূড়ান্ত</span>' : c.missing ? '<span class="chip bad">নম্বর বাকি ' + N(c.missing) + '</span>' : x.rule && x.rule.mode ? '<span class="chip warn">খসড়া</span>' : '<span class="chip">নিয়ম দেওয়া হয়নি</span>';
+      var c = x.c, hc = x.final && x.final.c && x.final.c.hold, chip = x.final ? '<span class="chip ok">চূড়ান্ত</span>' + (hc ? ' <span class="chip warn">প্রক্রিয়াধীন ' + N(hc) + '</span>' : '') : c.missing ? '<span class="chip bad">নম্বর বাকি ' + N(c.missing) + '</span>' : x.rule && x.rule.mode ? '<span class="chip warn">খসড়া</span>' : '<span class="chip">নিয়ম দেওয়া হয়নি</span>';
       return '<tr style="cursor:pointer' + (RS.sub === x.id ? ';background:var(--card2)' : '') + '" onclick="rsOpen(\'' + x.id + '\')"><td><b>' + esc(x.cls) + '</b> — ' + esc(x.subject) + '</td><td class="r">' + N(c.n) + '</td><td class="r">' + N(c.present) + '</td><td class="r">' + N(c.marked) + '</td>' +
         '<td class="r"><b>' + (x.rule && x.rule.mode ? N(c.pass) : '—') + '</b></td><td class="r">' + (x.rule && x.rule.mode ? N(c.wait) : '—') + '</td><td>' + chip + '</td></tr>';
     }).join('') + '</table></div><div class="tiny" style="margin-top:6px">সারিতে চাপলে নিচে সেই শ্রেণি-বিষয়ের মেধাক্রম ও নির্বাচন খুলবে।</div>' : '<div class="empty">কোনো অনুমোদিত প্রার্থী নেই।</div>') + '</div>';
@@ -3066,7 +3074,7 @@ function rsDraw() {
     '<div class="tiny" style="margin-bottom:10px">ঘর: {নাম} {রোল} {শ্রেণি} {বিষয়} {প্রশিক্ষণের তারিখ}। ফলাফলের পাতায় প্রার্থী এই লেখা দেখবেন।</div><div class="grid g2">' +
     fld('rtPass', 'উত্তীর্ণ — পাতার লেখা', T.pass, true) + fld('rtWait', 'অপেক্ষমাণ — পাতার লেখা', T.wait, true) +
     fld('rtFail', 'অনুত্তীর্ণ — পাতার লেখা', T.fail, true) + fld('rtAbsent', 'অনুপস্থিত — পাতার লেখা', T.absent, true) +
-    fld('rtNotyet', 'শ্রেণি-বিষয়ের ফল চূড়ান্ত না হলে', T.notyet, true) + fld('rtHired', 'চূড়ান্ত নিয়োগ হলে (নিচে যোগদানের তথ্য আলাদা বাক্সে)', T.hired, true) + fld('rtDropped', 'ডেমো ক্লাসের পর বাদ পড়লে', T.dropped, true) + fld('rtPassDay', 'উত্তীর্ণ — প্রশিক্ষণের দিন ঠিক হওয়ার পর (নিচে দিন, সময়, স্থান আলাদা বাক্সে দেখায়)', T.passDay, true) + '</div>' +
+    fld('rtNotyet', 'শ্রেণি-বিষয়ের ফল চূড়ান্ত না হলে', T.notyet, true) + fld('rtHold', 'প্রক্রিয়াধীন — খাতা পাওয়া যায়নি, ফল পরে', T.hold, true) + fld('rtHired', 'চূড়ান্ত নিয়োগ হলে (নিচে যোগদানের তথ্য আলাদা বাক্সে)', T.hired, true) + fld('rtDropped', 'ডেমো ক্লাসের পর বাদ পড়লে', T.dropped, true) + fld('rtPassDay', 'উত্তীর্ণ — প্রশিক্ষণের দিন ঠিক হওয়ার পর (নিচে দিন, সময়, স্থান আলাদা বাক্সে দেখায়)', T.passDay, true) + '</div>' +
     '<div style="margin:14px 0 8px">' + sw('rmOn', M.on, ' ফলের ইমেইল — উত্তীর্ণ ও অপেক্ষমাণদের (প্রকাশের পর নিজে যায়)') + '</div>' +
     '<div class="tiny" style="margin-bottom:10px">অনুত্তীর্ণ ও অনুপস্থিতরা ইমেইল পান না — তাঁরা পাতা ও ফেসবুক থেকে জানবেন। Gmail-এ দিনে প্রায় ১০০টা যায়; বেশি হলে বাকিগুলো পরদিন নিজে যায়। ' +
     (d.published ? 'এখন বাকি: <b>' + N(d.mailTodo) + 'টি</b> · আজকের সীমায় বাকি: ' + N(d.mailLeft) : 'আজকের সীমায় বাকি: ' + N(d.mailLeft)) + '</div><div class="grid g2">' +
@@ -3078,9 +3086,20 @@ function rsDraw() {
   if (!canSec()) return;
   var q = qrcode(0, 'M'); q.addData(resUrl()); q.make(); $('rsQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 }
+function rsRuleAll(btn) {
+  var A = RS.all;
+  if (!(+A.pass > 0)) return toast(A.mode === 'cut' ? 'উত্তীর্ণের নম্বর দিন।' : 'উত্তীর্ণ কতজন, দিন।');
+  var txt = A.mode === 'cut' ? N(A.pass) + ' বা বেশি পেলে উত্তীর্ণ' + (+A.wait > 0 ? ', ' + N(A.wait) + ' থেকে অপেক্ষমাণ' : '') : 'মেধাক্রমে প্রথম ' + N(A.pass) + ' জন উত্তীর্ণ' + (+A.wait > 0 ? ', পরের ' + N(A.wait) + ' জন অপেক্ষমাণ' : '');
+  confirmBox('সবগুলোতে বসাবেন?', txt + ' — চূড়ান্ত হয়নি এমন সব শ্রেণি-বিষয়ে খসড়া হিসেবে বসবে।', 'বসাও').then(function (ok) {
+    if (ok) busy(btn, callServer('apiResultRuleAll', [{ mode: A.mode, pass: A.pass, wait: A.wait }])).then(function (d) {
+      RS.st = d; rsDraw(); toast(N(d.ruleAll.n) + 'টি শ্রেণি-বিষয়ে বসেছে' + (d.ruleAll.skip ? ' (চূড়ান্ত ' + N(d.ruleAll.skip) + 'টি বাদ)' : ''), 5000);
+      if (RS.sub) rsOpen(RS.sub);
+    });
+  });
+}
 function rsSaveShort(btn) { busy(btn, callServer('apiSaveSettings', [{ resultShort: $('rsShort').value.trim() }])).then(function (r) { RS.st.short = r.settings.resultShort; S.boot.settings = r.settings; rsDraw(); toast('সেভ হয়েছে — QR ও কপি এখন এই লিংকের'); }); }
 function rsSaveText(btn) {
-  var text = { pass: $('rtPass').value, wait: $('rtWait').value, fail: $('rtFail').value, absent: $('rtAbsent').value, notyet: $('rtNotyet').value, passDay: $('rtPassDay').value, hired: $('rtHired').value, dropped: $('rtDropped').value };
+  var text = { pass: $('rtPass').value, wait: $('rtWait').value, fail: $('rtFail').value, absent: $('rtAbsent').value, notyet: $('rtNotyet').value, hold: $('rtHold').value, passDay: $('rtPassDay').value, hired: $('rtHired').value, dropped: $('rtDropped').value };
   var mail = { on: $('rmOn').checked, passSubject: $('rmPassS').value, pass: $('rmPass').value, waitSubject: $('rmWaitS').value, wait: $('rmWait').value };
   busy(btn, callServer('apiSaveSettings', [{ resultText: text, resultMail: mail }])).then(function (r) { S.boot.settings = r.settings; RS.st.text = text; RS.st.mail = mail; toast('সেভ হয়েছে'); });
 }
@@ -3129,8 +3148,9 @@ function rsCompute(people, rule) {
 }
 function rsGrpDraw() {
   var g = RS.grp, fin = g.final, R = RS.rule, sub = g.sub;
+  var AU = {}; if (fin) rsCompute(g.people, R).forEach(function (p) { AU[p.roll] = p; });
   var L = fin ? g.people.map(function (p) { p.calc = p.result || p.calc; return p; }) : rsCompute(g.people, R);
-  var c = { pass: 0, wait: 0, fail: 0, absent: 0, missing: 0 }; L.forEach(function (p) { if (c[p.calc] !== undefined) c[p.calc]++; });
+  var c = { pass: 0, wait: 0, fail: 0, absent: 0, missing: 0, hold: 0 }; L.forEach(function (p) { if (c[p.calc] !== undefined) c[p.calc]++; });
   var h = '<div class="card" id="rsCard"><h3>' + icon('grid') + esc(sub.cls + ' — ' + sub.subject) + '<span class="sp"></span>' +
     (fin ? '<span class="chip ok">চূড়ান্ত · ' + dtx(fin.at) + '</span>' : '<span class="chip warn">খসড়া</span>') + '</h3>';
   if (!fin) {
@@ -3145,12 +3165,22 @@ function rsGrpDraw() {
     h += '<div class="tiny" style="margin-top:6px">নিয়মের পরেও তালিকায় কারও ফল হাতে বদলানো যায় (বদলানোগুলো ✎ চিহ্নে দেখায়)।</div>';
   }
   h += '<div class="stats" style="margin-top:12px"><div class="stat ok"><small>উত্তীর্ণ</small><b>' + N(c.pass) + '</b></div><div class="stat warn"><small>অপেক্ষমাণ</small><b>' + N(c.wait) + '</b></div>' +
-    '<div class="stat"><small>অনুত্তীর্ণ</small><b>' + N(c.fail) + '</b></div><div class="stat"><small>অনুপস্থিত</small><b>' + N(c.absent) + '</b></div>' + (c.missing ? '<div class="stat bad"><small>নম্বর বাকি</small><b>' + N(c.missing) + '</b></div>' : '') + '</div>';
+    '<div class="stat"><small>অনুত্তীর্ণ</small><b>' + N(c.fail) + '</b></div><div class="stat"><small>অনুপস্থিত</small><b>' + N(c.absent) + '</b></div>' + (c.missing ? '<div class="stat bad"><small>নম্বর বাকি</small><b>' + N(c.missing) + '</b></div>' : '') + (c.hold ? '<div class="stat warn"><small>প্রক্রিয়াধীন</small><b>' + N(c.hold) + '</b></div>' : '') + '</div>';
+  var held = fin ? L.filter(function (p) { return p.calc === 'hold'; }) : [];
+  if (held.length) {
+    var ready = held.filter(function (p) { return p.mk !== null; });
+    h += '<div class="note warn" style="margin-bottom:12px"><b>প্রক্রিয়াধীন ' + N(held.length) + ' জন</b> — খাতা পাওয়া যায়নি বলে ফল বসেনি (প্রার্থী "ফল প্রক্রিয়াধীন" দেখছেন, অনুপস্থিত নয়)। খাতা পেলে "নম্বর তোলা" পাতায় নম্বর দিন, তারপর এখানে ফল বেছে "ফল বসান" চাপুন — বাকিদের ফল বদলাবে না।' +
+      (ready.length ? '<div class="btns" style="margin-top:8px"><button class="btn sm ok" onclick="rsFillHold(this)">' + icon('check') + N(ready.length) + ' জনের ফল বসান</button></div>' : '') + '</div>';
+  }
   h += '<div class="btns" style="margin-bottom:12px">' + (fin ? '<button class="btn" onclick="rsFinal(this,false)">' + icon('lock') + 'চূড়ান্ত খুলুন</button>' :
     '<button class="btn" onclick="rsSaveRule(this)">সেভ (খসড়া)</button><button class="btn ok" onclick="rsFinal(this,true)">' + icon('check') + 'চূড়ান্ত করুন</button>') + '</div>';
   h += '<div class="tw"><table class="t"><tr>' + (fin ? '<th style="width:30px"></th>' : '') + '<th>মেধাক্রম</th><th>রোল</th><th>নাম</th><th class="r">নম্বর</th><th>ফল</th></tr>' + L.map(function (p) {
     var cell;
-    if (fin || p.mk === null) cell = resChip(p.calc);
+    if (fin && p.calc === 'hold' && p.mk !== null) {
+      var au = AU[p.roll] || {}, v = RS.hp[p.roll] || (/^(pass|wait|fail)$/.test(au.calc) ? au.calc : 'fail');
+      cell = resChip('hold') + ' → <select class="sel" data-hold="' + p.roll + '" style="width:auto;padding:4px 8px" onchange="RS.hp[\'' + p.roll + '\']=this.value">' + ['pass', 'wait', 'fail'].map(function (k) {
+        return '<option value="' + k + '"' + (v === k ? ' selected' : '') + '>' + RES_NAME[k][0] + '</option>'; }).join('') + '</select>';
+    } else if (fin || p.mk === null) cell = resChip(p.calc);
     else cell = '<select class="sel" style="width:auto;padding:4px 8px" onchange="rsOver(\'' + p.roll + '\',this.value)">' + ['pass', 'wait', 'fail'].map(function (k) {
       return '<option value="' + k + '"' + (p.calc === k ? ' selected' : '') + '>' + RES_NAME[k][0] + '</option>'; }).join('') + (p.calc === '' ? '<option selected value="">—</option>' : '') + '</select>' + (p.calc !== p.auto && p.auto ? ' ✎' : '');
     return '<tr>' + (fin ? '<td>' + (p.calc === 'wait' ? '<input type="checkbox"' + (RS.sel[p.roll] ? ' checked' : '') + ' onchange="RS.sel[\'' + p.roll + '\']=this.checked;rsBulk()">' : '') + '</td>' : '') +
@@ -3182,13 +3212,22 @@ function rsSaveRule(btn) {
   return busy(btn, callServer('apiResultSaveRule', [RS.sub, RS.rule])).then(function (g) { rsSetGrp(g); toast('খসড়া সেভ হয়েছে'); rsLoad(); return g; });
 }
 function rsFinal(btn, on) {
-  var c = RS.grp && RS.grp.c;
-  var txt = on ? 'চূড়ান্ত করলে প্রার্থীর তালিকায় ফল বসবে আর এই শ্রেণি-বিষয়ের নম্বর তোলা বন্ধ হবে। প্রকাশের সময় এলে প্রার্থীরা নিজের ফল দেখবেন।' :
+  var miss = on ? rsCompute(RS.grp.people, RS.rule).filter(function (p) { return p.calc === 'missing'; }).length : 0;
+  var txt = on ? 'চূড়ান্ত করলে প্রার্থীর তালিকায় ফল বসবে আর এই শ্রেণি-বিষয়ের নম্বর তোলা বন্ধ হবে। প্রকাশের সময় এলে প্রার্থীরা নিজের ফল দেখবেন।' +
+    (miss ? '<br><br><b>' + N(miss) + ' জন উপস্থিত প্রার্থীর নম্বর নেই</b> (খাতা পাওয়া যায়নি?) — তাঁদের ফল হবে <b>"প্রক্রিয়াধীন"</b>, অনুপস্থিত নয়। পরে খাতা পেলে নম্বর তুলে শুধু তাঁদের ফল বসানো যাবে।' : '') :
     'খুললে এই শ্রেণি-বিষয়ের ফল আবার খসড়া হবে, নম্বর বদলানো যাবে।' + (RS.st && RS.st.published ? ' <b>ফল প্রকাশ হয়ে গেছে — খোলা থাকা অবস্থায় প্রার্থীরা "এখনো প্রকাশ হয়নি" দেখবেন।</b>' : '');
   confirmBox(on ? 'ফল চূড়ান্ত?' : 'চূড়ান্ত খুলবেন?', txt, on ? 'চূড়ান্ত করুন' : 'খুলুন').then(function (ok) {
     if (!ok) return;
-    var go = function () { return busy(btn, callServer('apiResultFinal', [RS.sub, on])).then(function (g) { rsSetGrp(g); rsLoad(); toast(on ? 'চূড়ান্ত হয়েছে' : 'খোলা হয়েছে'); }); };
+    var go = function () { return busy(btn, callServer('apiResultFinal', [RS.sub, on, miss > 0])).then(function (g) { rsSetGrp(g); rsLoad(); toast(on ? 'চূড়ান্ত হয়েছে' : 'খোলা হয়েছে'); }); };
     if (on) callServer('apiResultSaveRule', [RS.sub, RS.rule]).then(go, function (e) { toast(e.message, 5000); }); else go();
+  });
+}
+function rsFillHold(btn) {
+  var picks = {};
+  RS.grp.people.forEach(function (p) { if (p.result === 'hold' && p.mk !== null) { var sel = RS.hp[p.roll]; if (sel) picks[p.roll] = sel; } });
+  document.querySelectorAll('#rsCard select[data-hold]').forEach(function (el) { picks[el.getAttribute('data-hold')] = el.value; });
+  confirmBox('ফল বসাবেন?', 'যাঁদের নম্বর তোলা হয়েছে, তালিকায় বাছা ফল অনুযায়ী তাঁদের ফল বসবে। প্রকাশ হয়ে থাকলে তাঁরা সঙ্গে সঙ্গে নিজের ফল দেখবেন' + (RS.st && RS.st.mail.on ? ', আর উত্তীর্ণ/অপেক্ষমাণদের ইমেইল যাবে' : '') + '।', 'ফল বসান').then(function (ok) {
+    if (ok) busy(btn, callServer('apiResultFillHold', [RS.sub, picks])).then(function (g) { RS.hp = {}; rsSetGrp(g); rsLoad(); toast('ফল বসেছে'); });
   });
 }
 function rsBulk() {
