@@ -4397,10 +4397,10 @@ function ntDraw() {
     '<button class="btn pri" onclick="ntAdd(this)">' + icon('send') + 'নোটিশ দিন</button></div>';
   h += '<div class="card"><h3>' + icon('log') + 'দেওয়া নোটিশ <span class="chip">' + N(d.list.length) + '</span></h3>' + (d.list.length ? '<div class="list">' + d.list.map(function (n) {
     var p = n.push;
-    return '<div class="row" style="cursor:default;align-items:flex-start"><div class="nm"><b style="white-space:normal">' + (n.imp ? '⚠️ ' : '') + esc(n.title) + '</b>' +
+    return '<div class="row" style="cursor:default;align-items:flex-start' + (n.hide ? ';opacity:.55' : '') + '"><div class="nm"><b style="white-space:normal">' + (n.imp ? '⚠️ ' : '') + esc(n.title) + (n.hide ? ' <span class="chip">লুকানো — প্রার্থীরা দেখেন না</span>' : '') + '</b>' +
       '<small>' + dtx(n.at) + ' · ' + esc(d.aud[n.aud] || n.aud) + (n.auto ? ' · নিজে তৈরি' : '') + (p ? ' · পুশ: ' + (p.off ? 'সার্ভার বসানো নেই' : N(p.sent) + '/' + N(p.devices) + ' ডিভাইস') : '') + '</small>' +
       (n.body ? '<div class="tiny" style="white-space:pre-line;margin-top:4px">' + esc(n.body) + '</div>' : '') + '</div>' +
-      (!sec ? '' : '<div class="btns" style="flex:none">' + (P.ready ? '<button class="btn sm" onclick="ntRePush(this,\'' + n.id + '\')">পুশ আবার</button>' : '') + '<button class="btn sm ghost" onclick="ntDel(this,\'' + n.id + '\')">' + icon('trash') + '</button></div>') + '</div>';
+      (!sec ? '' : '<div class="btns" style="flex:none">' + (P.ready ? '<button class="btn sm" onclick="ntRePush(this,\'' + n.id + '\')">পুশ আবার</button>' : '') + '<button class="btn sm" onclick="ntHide(this,\'' + n.id + '\',' + (n.hide ? 'false' : 'true') + ')">' + (n.hide ? '👁 আবার দেখাও' : '🙈 লুকাও') + '</button><button class="btn sm ghost" onclick="ntDel(this,\'' + n.id + '\')">' + icon('trash') + '</button></div>') + '</div>';
   }).join('') + '</div>' : '<div class="empty">এখনো কোনো নোটিশ নেই।</div>') + '</div>';
   $('ntBox').innerHTML = h;
 }
@@ -4417,6 +4417,8 @@ function ntDel(btn, id) {
   });
 }
 function ntRePush(btn, id) { busy(btn, callServer('apiNoticePush', [id])).then(function (d) { NT.d = d; ntDraw(); toast('পুশ পাঠানো হয়েছে'); }); }
+
+function ntHide(btn, id, on) { busy(btn, callServer('apiNoticeHide', [id, on])).then(function (d) { NT.d = d; ntDraw(); toast(on ? 'লুকানো হয়েছে — প্রার্থীদের পাতায় আর দেখাবে না' : 'আবার দেখানো হচ্ছে'); }); }
 
 /* ═════════════ প্রচার — দেয়ালের A4 পোস্টার আর ফেসবুকের ছবি ও লেখা, সব অ্যাপের তথ্য থেকে নিজে ═════════════
  * নকশা থাকে সাইটের /promo/ পাতায় (poster-design/promo.html থেকে তৈরি)। এই পাতা তথ্য rc_promo-তে রেখে
