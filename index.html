@@ -812,6 +812,12 @@ body[data-page=report] .page .ph:first-child .btn{background:var(--card2);border
 .ownmail b{display:block;font-size:22px;font-weight:800;line-height:1.2}.ownmail small{color:var(--tx3);font-size:12px}
 @media (max-width:640px){.ownmail b{font-size:19px}.ownmail div{padding:8px 10px}.ownl button{padding:8px 10px}}
 .ownok{margin-top:8px}.ownok summary{cursor:pointer;color:var(--ok);font-weight:700;font-size:13px;padding:6px 2px;list-style:none}.ownok summary::-webkit-details-marker{display:none}.ownok[open] summary{margin-bottom:6px}
+/* ফলাফল: কার্ডের মাথায় শ্রেণি-বিষয় বদল */
+.rs-hd{flex-wrap:wrap;gap:6px}
+.rs-hd .rs-pick{width:auto;min-width:220px;max-width:100%;font-weight:700;font-size:15px;padding:6px 10px}
+.rs-hd .rs-nav{padding:4px 10px;min-width:0}
+.rs-hd .rs-nav:disabled{opacity:.35;cursor:default}
+@media (max-width:640px){.card h3.rs-hd .rs-pick{flex:1 1 0;min-width:0}.card h3.rs-hd .sp{flex:0 0 100%;height:0}.card h3.rs-hd>.ic{display:none}}
 </style>
 </head>
 <body>
@@ -3064,7 +3070,7 @@ function rsDraw() {
     (d.subs.length ? '<div class="tw"><table class="t"><tr><th>শ্রেণি-বিষয়</th><th class="r">প্রার্থী</th><th class="r">উপস্থিত</th><th class="r">নম্বর তোলা</th><th class="r">উত্তীর্ণ</th><th class="r">অপেক্ষমাণ</th><th></th></tr>' +
     d.subs.map(function (x) {
       var c = x.c, hc = x.final && x.final.c && x.final.c.hold, chip = x.final ? '<span class="chip ok">চূড়ান্ত</span>' + (hc ? ' <span class="chip warn">প্রক্রিয়াধীন ' + N(hc) + '</span>' : '') : c.missing ? '<span class="chip bad">নম্বর বাকি ' + N(c.missing) + '</span>' : x.rule && x.rule.mode ? '<span class="chip warn">খসড়া</span>' : '<span class="chip">নিয়ম দেওয়া হয়নি</span>';
-      return '<tr style="cursor:pointer' + (RS.sub === x.id ? ';background:var(--card2)' : '') + '" onclick="rsOpen(\'' + x.id + '\')"><td><b>' + esc(x.cls) + '</b> — ' + esc(x.subject) + '</td><td class="r">' + N(c.n) + '</td><td class="r">' + N(c.present) + '</td><td class="r">' + N(c.marked) + '</td>' +
+      return '<tr style="cursor:pointer' + (RS.sub === x.id ? ';background:var(--card2)' : '') + '" onclick="rsGo(\'' + x.id + '\')"><td><b>' + esc(x.cls) + '</b> — ' + esc(x.subject) + '</td><td class="r">' + N(c.n) + '</td><td class="r">' + N(c.present) + '</td><td class="r">' + N(c.marked) + '</td>' +
         '<td class="r"><b>' + (x.rule && x.rule.mode ? N(c.pass) : '—') + '</b></td><td class="r">' + (x.rule && x.rule.mode ? N(c.wait) : '—') + '</td><td>' + chip + '</td></tr>';
     }).join('') + '</table></div><div class="tiny" style="margin-top:6px">সারিতে চাপলে নিচে সেই শ্রেণি-বিষয়ের মেধাক্রম ও নির্বাচন খুলবে।</div>' : '<div class="empty">কোনো অনুমোদিত প্রার্থী নেই।</div>') + '</div>';
   // ৪) বার্তা
@@ -3114,6 +3120,33 @@ function rsPub(btn, how) {
 }
 
 /* ---------- একটা শ্রেণি-বিষয়: নিয়ম, মেধাক্রম, চূড়ান্ত ---------- */
+// কার্ডের মাথাতেই শ্রেণি-বিষয় বদলানো (উপরে ফিরে যেতে হয় না)
+function rsSubs() { return (RS.st && RS.st.subs) || []; }
+function rsPicker(id) {
+  var L = rsSubs(), i = L.map(function (x) { return x.id; }).indexOf(id);
+  if (!L.length) { var g = RS.grp && RS.grp.sub; return esc(g ? g.cls + ' — ' + g.subject : ''); }
+  var opt = L.map(function (x) {
+    var tag = x.final ? (x.c && x.c.hold ? ' · প্রক্রিয়াধীন ' + N(x.c.hold) : ' · ✓ চূড়ান্ত') : (x.c && x.c.missing ? ' · নম্বর বাকি ' + N(x.c.missing) : x.rule && x.rule.mode ? ' · খসড়া' : '');
+    return '<option value="' + esc(x.id) + '"' + (x.id === id ? ' selected' : '') + '>' + esc(x.cls + ' — ' + x.subject + tag) + '</option>';
+  }).join('');
+  return '<button class="btn sm ghost rs-nav" title="আগের শ্রেণি-বিষয়"' + (i <= 0 ? ' disabled' : '') + ' onclick="rsJump(' + (i - 1) + ')">◀</button>' +
+    '<select class="sel rs-pick" onchange="rsGo(this.value,this)">' + opt + '</select>' +
+    '<button class="btn sm ghost rs-nav" title="পরের শ্রেণি-বিষয়"' + (i < 0 || i >= L.length - 1 ? ' disabled' : '') + ' onclick="rsJump(' + (i + 1) + ')">▶</button>';
+}
+function rsJump(i) { var x = rsSubs()[i]; if (x) rsGo(x.id); }
+// সেভ না করা খসড়া থাকলে আগে জিজ্ঞেস
+function rsDirty() {
+  var g = RS.grp; if (!g || g.final) return false;
+  var r = g.rule || {}, R = RS.rule || {};
+  return (R.mode || '') !== (r.mode || '') || String(R.pass || '') !== String(r.pass || '') || String(R.wait || '') !== String(r.wait || '') || JSON.stringify(R.over || {}) !== JSON.stringify(r.over || {});
+}
+function rsGo(id, sel) {
+  if (id === RS.sub) return;
+  if (!rsDirty()) return rsOpen(id);
+  confirmBox('সেভ না করে যাবেন?', 'এই শ্রেণি-বিষয়ের নিয়মে বদল সেভ হয়নি। অন্যটায় গেলে বদলটা হারাবে।', 'হ্যাঁ, যাব').then(function (ok) {
+    if (ok) rsOpen(id); else if (sel) sel.value = RS.sub;
+  });
+}
 function rsOpen(id) {
   RS.sub = id; RS.grp = null; RS.sel = {};
   if (RS.st) rsDraw();
@@ -3151,7 +3184,7 @@ function rsGrpDraw() {
   var AU = {}; if (fin) rsCompute(g.people, R).forEach(function (p) { AU[p.roll] = p; });
   var L = fin ? g.people.map(function (p) { p.calc = p.result || p.calc; return p; }) : rsCompute(g.people, R);
   var c = { pass: 0, wait: 0, fail: 0, absent: 0, missing: 0, hold: 0 }; L.forEach(function (p) { if (c[p.calc] !== undefined) c[p.calc]++; });
-  var h = '<div class="card" id="rsCard"><h3>' + icon('grid') + esc(sub.cls + ' — ' + sub.subject) + '<span class="sp"></span>' +
+  var h = '<div class="card" id="rsCard"><h3 class="rs-hd">' + icon('grid') + rsPicker(sub.id) + '<span class="sp"></span>' +
     (fin ? '<span class="chip ok">চূড়ান্ত · ' + dtx(fin.at) + '</span>' : '<span class="chip warn">খসড়া</span>') + '</h3>';
   if (!fin) {
     h += '<div class="tabs">' + [['cut', 'কাটমার্ক'], ['top', 'উপর থেকে কতজন'], ['manual', 'হাতে বাছাই']].map(function (m) {
