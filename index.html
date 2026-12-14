@@ -3076,7 +3076,7 @@ function rsDraw() {
       var c = x.c, hc = x.final && x.final.c && x.final.c.hold, chip = x.final ? '<span class="chip ok">চূড়ান্ত</span>' + (hc ? ' <span class="chip warn">প্রক্রিয়াধীন ' + N(hc) + '</span>' : '') : c.missing ? '<span class="chip bad">নম্বর বাকি ' + N(c.missing) + '</span>' : x.rule && x.rule.mode ? '<span class="chip warn">খসড়া</span>' : '<span class="chip">নিয়ম দেওয়া হয়নি</span>';
       return '<tr style="cursor:pointer' + (RS.sub === x.id ? ';background:var(--card2)' : '') + '" onclick="rsGo(\'' + x.id + '\')"><td><b>' + esc(x.cls) + '</b> — ' + esc(x.subject) + '</td><td class="r">' + N(c.n) + '</td><td class="r">' + N(c.present) + '</td><td class="r">' + N(c.marked) + '</td>' +
         '<td class="r"><b>' + (x.rule && x.rule.mode ? N(c.pass) : '—') + '</b></td><td class="r">' + (x.rule && x.rule.mode ? N(c.wait) : '—') + '</td><td>' + chip + '</td></tr>';
-    }).join('') + '</table></div><div class="tiny" style="margin-top:6px">সারিতে চাপলে নিচে সেই শ্রেণি-বিষয়ের মেধাক্রম ও নির্বাচন খুলবে।</div>' : '<div class="empty">কোনো অনুমোদিত প্রার্থী নেই।</div>') + '</div>';
+    }).join('') + '</table></div><div class="tiny" style="margin-top:6px">সারিতে চাপলে নিচে সেই শ্রেণি-বিষয়ের মেধাক্রম ও নির্বাচন খুলবে। ছাপা, এক্সেল ও PDF-এ শুধু উত্তীর্ণ ও অপেক্ষমাণরা থাকেন।</div>' : '<div class="empty">কোনো অনুমোদিত প্রার্থী নেই।</div>') + '</div>';
   // ৪) বার্তা
   var T = d.text, M = d.mail;
   $('rsBox').innerHTML = h; h = ''; rsPhBind();
@@ -3365,27 +3365,29 @@ function rsPromote(btn) {
 }
 
 /* ---------- ছাপা / এক্সেল / PDF ---------- */
+// ছাপা ও নামানো কপিতে শুধু উত্তীর্ণ ও অপেক্ষমাণ (অনুত্তীর্ণ/অনুপস্থিত/প্রক্রিয়াধীন থাকে না)
+function rsPW(G) { return G.map(function (g) { return Object.assign({}, g, { people: g.people.filter(function (p) { return p.res === 'pass' || p.res === 'wait'; }) }); }).filter(function (g) { return g.people.length; }); }
 function rsPrint(btn) {
   var w = window.open('', '_blank'); if (!w) return toast('পপ-আপ চালু করুন');
   w.document.write('<p style="font-family:sans-serif;padding:20px">তৈরি হচ্ছে…</p>');
   busy(btn, callServer('apiResultSheet')).then(function (d) {
-    var body = d.groups.map(function (g) {
+    var body = rsPW(d.groups).map(function (g) {
       return '<div class="pg"><div class="hd"><div><h1>' + esc(d.title) + ' — ফলাফল-শিট</h1><h2>' + esc(g.cls + ' — ' + g.subject) + ' · মোট নম্বর ' + N(g.total) + (g.final ? '' : ' · খসড়া') + '</h2></div>' +
-        '<div style="text-align:right;font-size:10pt">উত্তীর্ণ ' + N(g.c.pass) + ' · অপেক্ষমাণ ' + N(g.c.wait) + '<br>অনুত্তীর্ণ ' + N(g.c.fail) + ' · অনুপস্থিত ' + N(g.c.absent) + '</div></div>' +
+        '<div style="text-align:right;font-size:10pt">উত্তীর্ণ ' + N(g.c.pass) + '<br>অপেক্ষমাণ ' + N(g.c.wait) + '</div></div>' +
         '<table><tr><th style="width:16mm">মেধাক্রম</th><th style="width:22mm">রোল</th><th>নাম</th><th style="width:20mm">নম্বর</th><th style="width:26mm">ফল</th></tr>' + g.people.map(function (p) {
           return '<tr><td>' + N(p.rank) + '</td><td><b>' + N(p.roll) + '</b></td><td>' + esc(p.name) + '</td><td style="text-align:center"><b>' + (p.mk === null ? '—' : N(p.mk)) + '</b></td><td>' + esc((RES_NAME[p.res] || RES_NAME[''])[0]) + '</td></tr>'; }).join('') + '</table>' +
         '<div class="ft"><span>তৈরি: ' + dtx(Date.now()) + '</span><span>' + esc(d.orgNames) + '</span></div></div>';
     }).join('');
     w.document.open();
     w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>ফলাফল-শিট</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700;800&display=swap" rel="stylesheet"><style>' + SE_CSS + '</style></head><body>' +
-      (body || '<p>কিছু নেই।</p>') + '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
+      (body || '<p>কোনো উত্তীর্ণ বা অপেক্ষমাণ প্রার্থী নেই।</p>') + '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
     w.document.close();
   }, function () { w.close(); });
 }
 function rsCsv(btn) {
   busy(btn, callServer('apiResultSheet')).then(function (d) {
     var head = ['শ্রেণি', 'বিষয়', 'মেধাক্রম', 'রোল', 'নাম', 'নম্বর', 'মোট নম্বর', 'ফল', 'অবস্থা'], rows = [];
-    d.groups.forEach(function (g) { g.people.forEach(function (p) { rows.push([g.cls, g.subject, p.rank, p.roll, p.name, p.mk === null ? '' : p.mk, g.total, (RES_NAME[p.res] || RES_NAME[''])[0], g.final ? 'চূড়ান্ত' : 'খসড়া']); }); });
+    rsPW(d.groups).forEach(function (g) { g.people.forEach(function (p) { rows.push([g.cls, g.subject, p.rank, p.roll, p.name, p.mk === null ? '' : p.mk, g.total, (RES_NAME[p.res] || RES_NAME[''])[0], g.final ? 'চূড়ান্ত' : 'খসড়া']); }); });
     var csv = [head].concat(rows).map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
     var x = document.createElement('a'); x.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); x.download = 'falafol-sheet.csv'; x.click();
   });
