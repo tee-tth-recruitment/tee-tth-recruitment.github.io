@@ -818,6 +818,8 @@ body[data-page=report] .page .ph:first-child .btn{background:var(--card2);border
 .rs-hd .rs-nav{padding:4px 10px;min-width:0}
 .rs-hd .rs-nav:disabled{opacity:.35;cursor:default}
 @media (max-width:640px){.card h3.rs-hd .rs-pick{flex:1 1 0;min-width:0}.card h3.rs-hd .sp{flex:0 0 100%;height:0}.card h3.rs-hd>.ic{display:none}}
+
+.pnmem{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--card);cursor:text}.pnmem .chip{display:inline-flex;align-items:center;gap:4px;font-size:13.5px}.pnmem .chip button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:12px;padding:0 2px;opacity:.7}.pnmem .chip button:hover{opacity:1}.pnmem input{flex:1;min-width:150px;border:0;outline:0;background:transparent;color:var(--tx);font:inherit;padding:4px}.pnsug{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.pnsheet{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
 </style>
 </head>
 <body>
@@ -3626,7 +3628,7 @@ function trCsv(btn) {
 }
 
 /* ═════════════ প্যানেল — সেটআপ, প্যানেলের পাতা, কাগজের নম্বর তোলা, গড় ও মেধাক্রম ═════════════ */
-var PN = { adm: null, panels: null, crit: null, mode: 'room', board: null, off: null };
+var PN = { adm: null, panels: null, crit: null, mode: 'room', board: null, off: null, dirty: false, sheetDay: '', sheetPer: true };
 
 function page_panel() {
   return '<div class="ph"><h2>প্যানেলের নম্বর</h2><span class="sp"></span><button class="btn sm" onclick="pnLoad(this)">' + icon('renew') + 'হালনাগাদ</button></div><div id="pnBox"><div class="loading"><span class="spin"></span></div></div>' +
@@ -3641,7 +3643,9 @@ function pnSet(a) {
   PN.adm = a; PN.mode = a.mode; PN.crit = JSON.parse(JSON.stringify(a.crit));
   PN.panels = JSON.parse(JSON.stringify(a.panels));
   if (!PN.panels.length) PN.panels = [{ id: '', name: 'প্যানেল ১', members: [], subs: [] }];
-  pnDraw(); pnOffDraw(); pnBoardDraw();
+  PN.dirty = false;
+  pnDraw();
+  if (!PN.board) callServer('apiPanelBoard').then(function (b) { PN.board = b; pnBoardDraw(); if (PN.adm) pnDraw(); }, function () {}); pnOffDraw(); pnBoardDraw();
 }
 function panLong() { return (PN.adm && PN.adm.site || S.boot.site) + '/panel/'; }
 function panUrl() { var u = String((PN.adm && PN.adm.short) || '').trim(); return u ? (/^https?:\/\//.test(u) ? u : 'https://' + u) : panLong(); }
@@ -3663,29 +3667,29 @@ function pnDraw() {
   // ২) প্যানেল ও সদস্য
   var subs = a.subs, owner = {};
   PN.panels.forEach(function (p, i) { (p.subs || []).forEach(function (x) { owner[x] = i; }); });
-  h += '<div class="card"><h3>' + icon('users') + 'প্যানেল ও সদস্য</h3><div class="tabs">' +
-    [['room', 'কক্ষ ধরে আলাদা প্যানেল'], ['single', 'একটাই প্যানেল সবার জন্য']].map(function (m) { return '<button class="' + (PN.mode === m[0] ? 'on' : '') + '" onclick="PN.mode=\'' + m[0] + '\';pnDraw()">' + m[1] + '</button>'; }).join('') + '</div>';
+  h += '<div class="card"><h3>' + icon('users') + 'প্যানেল ও সদস্য<span class="sp"></span><button class="btn sm" onclick="pnListPrint()">' + icon('dl') + 'ছাপা / PDF</button><button class="btn sm" onclick="pnListCsv()">' + icon('dl') + 'এক্সেল</button></h3><div class="tabs">' +
+    [['room', 'কক্ষ ধরে আলাদা প্যানেল'], ['single', 'একটাই প্যানেল সবার জন্য']].map(function (m) { return '<button class="' + (PN.mode === m[0] ? 'on' : '') + '" onclick="PN.mode=\'' + m[0] + '\';PN.dirty=true;pnDraw()">' + m[1] + '</button>'; }).join('') + '</div>';
   var list = PN.mode === 'single' ? PN.panels.slice(0, 1) : PN.panels;
   h += list.map(function (p, i) {
-    return '<div class="pnp"><div class="grid g2"><div class="fld"><label>প্যানেলের নাম / কক্ষ</label><input class="in" value="' + esc(p.name) + '" onchange="PN.panels[' + i + '].name=this.value"></div>' +
-      '<div class="fld"><label>সদস্য (প্রতি লাইনে একজন)</label><textarea class="in" rows="3" onchange="PN.panels[' + i + '].members=this.value.split(\'\\n\').map(function(x){return x.trim()}).filter(Boolean)">' + esc((p.members || []).join('\n')) + '</textarea></div></div>' +
+    return '<div class="pnp"><div class="grid g2"><div class="fld"><label>প্যানেলের নাম / কক্ষ</label><input class="in" value="' + esc(p.name) + '" onchange="PN.panels[' + i + '].name=this.value;pnDirty()"></div>' +
+      pnMemHtml(p, i) + '</div>' +
       (PN.mode === 'single' ? '<div class="tiny">সব উত্তীর্ণ প্রার্থী এই প্যানেলে।</div>' : '<div class="tiny" style="margin:4px 0 6px">এই প্যানেলের শ্রেণি-বিষয়:</div><div class="pnsubs">' + subs.map(function (x) {
         var mine = owner[x.id] === i, other = owner[x.id] !== undefined && !mine;
         return '<label class="chip' + (mine ? ' ok' : '') + '" style="cursor:pointer' + (other ? ';opacity:.45' : '') + '"><input type="checkbox" style="margin:0 4px 0 0"' + (mine ? ' checked' : '') + ' onchange="pnSub(' + i + ',\'' + x.id + '\',this.checked)">' + esc(x.cls + ' — ' + x.subject) + ' · ' + N(x.n) + (other ? ' (' + esc(PN.panels[owner[x.id]].name) + ')' : '') + '</label>';
-      }).join('') + '</div>' + (PN.panels.length > 1 ? '<button class="btn sm ghost" style="margin-top:8px" onclick="PN.panels.splice(' + i + ',1);pnDraw()">' + icon('trash') + 'প্যানেল বাদ</button>' : '')) + '</div>';
+      }).join('') + '</div>' + (PN.panels.length > 1 ? '<button class="btn sm ghost" style="margin-top:8px" onclick="PN.panels.splice(' + i + ',1);PN.dirty=true;pnDraw()">' + icon('trash') + 'প্যানেল বাদ</button>' : '')) + '</div>';
   }).join('');
   var free = subs.filter(function (x) { return owner[x.id] === undefined; }).length;
-  h += '<div class="btns" style="margin-top:10px">' + (PN.mode === 'room' ? '<button class="btn sm" onclick="PN.panels.push({id:\'\',name:\'প্যানেল \'+N(PN.panels.length+1),members:[],subs:[]});pnDraw()">' + icon('plus') + 'প্যানেল যোগ</button>' : '') +
-    '<button class="btn sm pri" onclick="pnSave(this)">সেভ</button></div>' +
+  h += '<div class="btns" style="margin-top:10px">' + (PN.mode === 'room' ? '<button class="btn sm" onclick="PN.panels.push({id:\'\',name:\'প্যানেল \'+N(PN.panels.length+1),members:[],subs:[]});PN.dirty=true;pnDraw()">' + icon('plus') + 'প্যানেল যোগ</button>' : '') +
+    '<button class="btn sm pri" onclick="pnSave(this)">সেভ</button>' + (PN.dirty ? '<span class="chip warn" id="pnDirty">সেভ করা হয়নি — সেভ চাপুন</span>' : '<span id="pnDirty"></span>') + '</div>' +
     (PN.mode === 'room' && free ? '<div class="note warn" style="margin-top:10px">⚠️ ' + N(free) + 'টি শ্রেণি-বিষয় কোনো প্যানেলে দেওয়া হয়নি — তাদের প্রার্থী কোনো প্যানেলের তালিকায় আসবেন না।</div>' : '') + '</div>';
   // ৩) মানদণ্ড
   var tot = PN.crit.reduce(function (s, c) { return s + (+c.max || 0); }, 0);
-  h += '<div class="card"><h3>' + icon('check') + 'মানদণ্ড<span class="sp"></span><span class="chip info">মোট ' + N(tot) + '</span></h3>' +
+  h += '<div class="card"><h3>' + icon('check') + 'মানদণ্ড<span class="sp"></span><span class="chip info">মোট ' + N(tot) + '</span><button class="btn sm" onclick="pnCritPrint()">' + icon('dl') + 'ছাপা / PDF</button></h3>' +
     (a.started ? '<div class="note warn" style="margin-bottom:10px">⚠️ নম্বর দেওয়া শুরু হয়ে গেছে — এখন মানদণ্ড বদলালে আগের নম্বরের সঙ্গে মিলবে না।</div>' : '') +
     '<div class="tw"><table class="t"><tr><th>মানদণ্ড</th><th style="width:110px">নম্বর</th><th></th></tr>' + PN.crit.map(function (c, i) {
       return '<tr><td><input class="in" value="' + esc(c.name) + '" onchange="PN.crit[' + i + '].name=this.value"></td><td><input class="in" type="number" min="0.5" step="0.5" value="' + esc(c.max) + '" onchange="PN.crit[' + i + '].max=+this.value;pnDraw()"></td>' +
         '<td><button class="btn sm ghost" onclick="PN.crit.splice(' + i + ',1);pnDraw()">' + icon('x') + '</button></td></tr>';
-    }).join('') + '</table></div><div class="btns" style="margin-top:10px"><button class="btn sm" onclick="PN.crit.push({id:\'\',name:\'\',max:2});pnDraw()">' + icon('plus') + 'মানদণ্ড যোগ</button><button class="btn sm pri" onclick="pnSaveCrit(this)">সেভ</button></div></div>';
+    }).join('') + '</table></div><div class="btns" style="margin-top:10px"><button class="btn sm" onclick="PN.crit.push({id:\'\',name:\'\',max:2});pnDraw()">' + icon('plus') + 'মানদণ্ড যোগ</button><button class="btn sm pri" onclick="pnSaveCrit(this)">সেভ</button></div>' + pnSheetHtml() + '</div>';
   $('pnBox').innerHTML = h;
   if (!a.secure) return;
   var q = qrcode(0, 'M'); q.addData(panUrl()); q.make(); $('pnQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
@@ -3693,7 +3697,7 @@ function pnDraw() {
 function pnSub(i, id, on) {
   PN.panels.forEach(function (p, k) { p.subs = (p.subs || []).filter(function (x) { return x !== id; }); });
   if (on) PN.panels[i].subs.push(id);
-  pnDraw();
+  PN.dirty = true; pnDraw();
 }
 function pnSave(btn) { busy(btn, callServer('apiPanelSave', [{ mode: PN.mode, panels: PN.panels }])).then(function (a) { pnSet(a); toast('সেভ হয়েছে'); }); }
 function pnSaveCrit(btn) { busy(btn, callServer('apiPanelSave', [{ crit: PN.crit }])).then(function (a) { pnSet(a); toast('মানদণ্ড সেভ হয়েছে'); }); }
@@ -3765,6 +3769,128 @@ function pnCsv() {
   b.groups.forEach(function (g) { g.people.forEach(function (p) { rows.push([g.cls, g.subject, g.panel, p.rank || '', p.roll, p.name, b.days[p.day] || '', g.members.map(function (m, i) { return m + ': ' + (p.tots[i] == null ? '—' : p.tots[i]); }).join(' | '), p.avg == null ? '' : p.avg]); }); });
   var csv = rows.map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = 'panel-medhakrom.csv'; a.click();
+}
+
+/* ---------- সদস্য যোগ: নামের চিপ, Enter/কমায় যোগ, অন্য প্যানেলের নাম এক চাপে ---------- */
+function pnDirty() { PN.dirty = true; var e = $('pnDirty'); if (e) { e.className = 'chip warn'; e.textContent = 'সেভ করা হয়নি — সেভ চাপুন'; } }
+function pnMemHtml(p, i) {
+  var mem = p.members || [], all = [];
+  PN.panels.forEach(function (q) { (q.members || []).forEach(function (m) { if (all.indexOf(m) === -1) all.push(m); }); });
+  var sug = all.filter(function (m) { return mem.indexOf(m) === -1; });
+  return '<div class="fld"><label>সদস্য <span class="tiny">(' + N(mem.length) + '/১২ জন)</span></label><div class="pnmem" onclick="if(event.target===this)$(\'pnMi' + i + '\').focus()">' +
+    mem.map(function (m, k) { return '<span class="chip ok">' + esc(m) + '<button title="বাদ" onclick="pnMemDel(' + i + ',' + k + ')">✕</button></span>'; }).join('') +
+    (mem.length < 12 ? '<input id="pnMi' + i + '" placeholder="' + (mem.length ? 'আরেকজনের নাম…' : 'নাম লিখে Enter চাপুন') + '" onkeydown="pnMemKey(event,' + i + ')" onblur="if(this.value.trim())pnMemAdd(' + i + ',true)">' : '') + '</div>' +
+    '<div class="hint">একসাথে কয়েকজন হলে কমা দিয়ে লিখুন (যেমন: রহিম স্যার, করিম স্যার)।</div>' +
+    (sug.length && mem.length < 12 ? '<div class="pnsug"><span class="tiny">অন্য প্যানেল থেকে:</span>' + sug.map(function (m) { return '<button class="btn sm ghost" onclick="pnMemPut(' + i + ',' + esc(JSON.stringify(m)) + ')">+ ' + esc(m) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+}
+function pnMemPut(i, names, keepFocus) {
+  var p = PN.panels[i], mem = p.members = p.members || [], n = 0;
+  [].concat(names).forEach(function (x) { x = String(x || '').trim().slice(0, 40); if (x && mem.indexOf(x) === -1 && mem.length < 12) { mem.push(x); n++; } });
+  if (n) PN.dirty = true;
+  pnDraw();
+  if (keepFocus && $('pnMi' + i)) $('pnMi' + i).focus();
+  return n;
+}
+function pnMemAdd(i, blur) {
+  var el = $('pnMi' + i); if (!el) return;
+  var L = el.value.split(/[,،;\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
+  if (!L.length) return;
+  var before = (PN.panels[i].members || []).length;
+  pnMemPut(i, L, !blur);
+  if (before + L.length > 12) toast('এক প্যানেলে সর্বোচ্চ ১২ জন সদস্য', 4000);
+}
+function pnMemKey(e, i) {
+  if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); pnMemAdd(i); }
+  else if (e.key === 'Backspace' && !e.target.value && (PN.panels[i].members || []).length) { PN.panels[i].members.pop(); PN.dirty = true; pnDraw(); $('pnMi' + i) && $('pnMi' + i).focus(); }
+}
+function pnMemDel(i, k) { PN.panels[i].members.splice(k, 1); PN.dirty = true; pnDraw(); }
+
+/* ---------- ছাপা / ডাউনলোড: প্যানেলের তালিকা, মানদণ্ড, প্যানেলের নম্বরের কাগজ ---------- */
+function pnWin(title, body, land) {
+  var w = window.open('', '_blank'); if (!w) { toast('পপ-আপ চালু করুন'); return; }
+  var css = SE_CSS + (land ? '@page{size:A4 landscape;margin:10mm}' : '') +
+    'thead{display:table-header-group}tr{page-break-inside:avoid}.meta{display:flex;flex-wrap:wrap;gap:2mm 8mm;margin:0 0 3mm;font-size:10.5pt}.meta b{color:#13265a}' +
+    '.sig{display:flex;justify-content:space-between;gap:10mm;margin-top:10mm;font-size:10pt}.sig div{flex:1;border-top:.6pt solid #1b2333;padding-top:1.5mm;text-align:center}' +
+    '.mk td{height:9mm}.mk th.c{text-align:center;font-size:8.5pt;line-height:1.25}.mk th.c small{display:block;font-weight:400;color:#55607a}.tot{background:#f6f8fc}' +
+    '.ft{display:flex;justify-content:space-between;font-size:8.5pt;color:#7a8399;margin-top:3mm}.ln{display:inline-block;min-width:60mm;border-bottom:.6pt solid #1b2333}';
+  w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>' + esc(title) + '</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700;800&display=swap" rel="stylesheet"><style>' + css + '</style></head><body>' + body +
+    '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
+  w.document.close();
+}
+function pnHead(h2) { var a = PN.adm || {}, b = PN.board || {}; return '<div class="hd"><div><h1>' + esc(b.title || S.boot.settings.examTitle || '') + '</h1><h2>' + h2 + '</h2></div></div>'; }
+function pnFoot() { return '<div class="ft"><span>তৈরি: ' + dtx(Date.now()) + '</span><span>' + esc((PN.board && PN.board.orgNames) || '') + '</span></div>'; }
+function pnSubOf(id) { return (PN.adm.subs || []).filter(function (x) { return x.id === id; })[0]; }
+function pnPanelsNow() {   // এখনকার (সেভ না করা হলেও) প্যানেল-সাজানো
+  if (PN.mode === 'single') return [{ name: PN.panels[0].name, members: PN.panels[0].members || [], subs: (PN.adm.subs || []).map(function (x) { return x.id; }) }];
+  return PN.panels.map(function (p) { return { name: p.name, members: p.members || [], subs: (p.subs || []).slice().sort(function (a, b) { return a < b ? -1 : 1; }) }; });
+}
+function pnDaysOfSub(id) {
+  var b = PN.board, g = b && b.groups.filter(function (x) { return x.id === id; })[0], d = {};
+  if (g) g.people.forEach(function (p) { if (p.day) d[p.day] = 1; });
+  return Object.keys(d).sort().map(function (k) { return b.days[k] || k; }).join(', ');
+}
+function pnListPrint() {
+  var P = pnPanelsNow();
+  var body = '<div class="pg">' + pnHead('প্রশিক্ষণ ও ডেমো ক্লাস — প্যানেল ও সদস্য') + P.map(function (p) {
+    var subs = p.subs.map(pnSubOf).filter(Boolean), n = subs.reduce(function (s, x) { return s + x.n; }, 0);
+    return '<h3 style="margin:5mm 0 2mm;color:#13265a">' + esc(p.name) + ' <span style="font-weight:400;font-size:10pt;color:#55607a">· ' + N(subs.length) + 'টি শ্রেণি-বিষয় · ' + N(n) + ' জন প্রার্থী</span></h3>' +
+      '<div class="meta"><span><b>সদস্য:</b> ' + (p.members.length ? p.members.map(function (m, i) { return N(i + 1) + '. ' + esc(m); }).join(' &nbsp; ') : '—') + '</span></div>' +
+      '<table><thead><tr><th style="width:10mm">ক্র.</th><th>শ্রেণি — বিষয়</th><th style="width:24mm">প্রার্থী</th><th style="width:50mm">প্রশিক্ষণের দিন</th></tr></thead>' +
+      subs.map(function (x, i) { return '<tr><td>' + N(i + 1) + '</td><td>' + esc(x.cls + ' — ' + x.subject) + '</td><td>' + N(x.n) + ' জন</td><td>' + esc(N(pnDaysOfSub(x.id))) + '</td></tr>'; }).join('') + '</table>';
+  }).join('') + pnFoot() + '</div>';
+  pnWin('প্যানেল ও সদস্য', body);
+}
+function pnListCsv() {
+  var rows = [['প্যানেল', 'সদস্য', 'শ্রেণি', 'বিষয়', 'প্রার্থী', 'প্রশিক্ষণের দিন']];
+  pnPanelsNow().forEach(function (p) {
+    var subs = p.subs.map(pnSubOf).filter(Boolean);
+    if (!subs.length) rows.push([p.name, p.members.join(', '), '', '', '', '']);
+    subs.forEach(function (x) { rows.push([p.name, p.members.join(', '), x.cls, x.subject, x.n, pnDaysOfSub(x.id)]); });
+  });
+  var csv = rows.map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })); a.download = 'panel-sodosso.csv'; a.click();
+}
+function pnCritPrint() {
+  var tot = PN.crit.reduce(function (s, c) { return s + (+c.max || 0); }, 0);
+  var body = '<div class="pg">' + pnHead('প্রশিক্ষণ ও ডেমো ক্লাস — মূল্যায়নের মানদণ্ড') +
+    '<table style="max-width:150mm"><thead><tr><th style="width:12mm">ক্র.</th><th>মানদণ্ড</th><th style="width:28mm;text-align:center">নম্বর</th></tr></thead>' +
+    PN.crit.map(function (c, i) { return '<tr><td>' + N(i + 1) + '</td><td>' + esc(c.name) + '</td><td style="text-align:center">' + N(c.max) + '</td></tr>'; }).join('') +
+    '<tr class="tot"><td></td><td><b>মোট</b></td><td style="text-align:center"><b>' + N(tot) + '</b></td></tr></table>' +
+    '<p style="font-size:10pt;color:#55607a;margin-top:4mm">প্রতিজন প্যানেল-সদস্য প্রতিটা মানদণ্ডে আলাদা নম্বর দেবেন; সব সদস্যের মোট নম্বরের গড়েই মেধাক্রম হবে।</p>' + pnFoot() + '</div>';
+  pnWin('মানদণ্ড', body);
+}
+function pnSheetHtml() {
+  var b = PN.board, days = b ? Object.keys(b.days).sort() : [];
+  return '<div class="pnsheet"><b>📝 প্যানেলের নম্বরের কাগজ</b><div class="tiny" style="margin:2px 0 8px">প্রতিটা প্যানেলের প্রতিটা শ্রেণি-বিষয়ের প্রার্থী-তালিকা, প্রতিটা মানদণ্ডের খালি ঘরসহ — সদস্যরা কাগজে নম্বর লিখবেন, পরে "কাগজের নম্বর তোলা" থেকে অ্যাপে উঠবে।</div>' +
+    '<div class="btns" style="align-items:center"><select class="in" style="width:auto" onchange="PN.sheetDay=this.value"><option value="">সব দিন</option>' +
+    days.map(function (d) { return '<option value="' + d + '"' + (PN.sheetDay === d ? ' selected' : '') + '>' + esc(N(b.days[d])) + '</option>'; }).join('') + '</select>' +
+    '<label class="tiny" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox"' + (PN.sheetPer ? ' checked' : '') + ' onchange="PN.sheetPer=this.checked"> প্রতি সদস্যের আলাদা কপি (নাম ছাপা)</label>' +
+    '<button class="btn sm pri" onclick="pnSheetPrint(this)">' + icon('dl') + 'ছাপা / PDF</button></div></div>';
+}
+function pnSheetPrint(btn) {
+  if (!PN.board) { busy(btn, callServer('apiPanelBoard')).then(function (b) { PN.board = b; pnBoardDraw(); pnSheetPrint(); }); return; }
+  var b = PN.board, day = PN.sheetDay, crit = PN.crit, tot = crit.reduce(function (s, c) { return s + (+c.max || 0); }, 0), pages = [];
+  pnPanelsNow().forEach(function (p) {
+    p.subs.forEach(function (id) {
+      var g = b.groups.filter(function (x) { return x.id === id; })[0]; if (!g) return;
+      var L = g.people.filter(function (x) { return !day || x.day === day; }).slice().sort(function (x, y) { return String(x.roll) < String(y.roll) ? -1 : 1; });
+      if (!L.length) return;
+      var who = PN.sheetPer && p.members.length ? p.members : [''];
+      who.forEach(function (m) {
+        pages.push('<div class="pg">' + pnHead('প্রশিক্ষণ ও ডেমো ক্লাস — প্যানেলের নম্বরপত্র') +
+          '<div class="meta"><span><b>শ্রেণি — বিষয়:</b> ' + esc(g.cls + ' — ' + g.subject) + '</span><span><b>প্যানেল:</b> ' + esc(p.name) + '</span>' +
+          (day ? '<span><b>দিন:</b> ' + esc(N(b.days[day])) + '</span>' : '') + '<span><b>সদস্য:</b> ' + (m ? esc(m) : '<span class="ln"></span>') + '</span><span><b>মোট নম্বর:</b> ' + N(tot) + '</span></div>' +
+          '<table class="mk"><thead><tr><th style="width:9mm">ক্র.</th><th style="width:20mm">রোল</th><th>নাম</th>' + (day ? '' : '<th style="width:22mm">দিন</th>') +
+          crit.map(function (c) { return '<th class="c" style="width:' + Math.max(16, Math.min(26, 150 / crit.length)) + 'mm">' + esc(c.name) + '<small>(' + N(c.max) + ')</small></th>'; }).join('') +
+          '<th class="c tot" style="width:16mm">মোট<small>(' + N(tot) + ')</small></th></tr></thead>' +
+          L.map(function (x, i) { return '<tr><td>' + N(i + 1) + '</td><td><b>' + N(x.roll) + '</b></td><td>' + esc(x.name) + '</td>' + (day ? '' : '<td>' + esc(N(b.days[x.day] || '')) + '</td>') + crit.map(function () { return '<td></td>'; }).join('') + '<td class="tot"></td></tr>'; }).join('') +
+          '</table><div class="sig"><div>প্যানেল-সদস্যের স্বাক্ষর ও তারিখ</div><div>সমন্বয়কের স্বাক্ষর</div></div>' + pnFoot() + '</div>');
+      });
+    });
+  });
+  if (!pages.length) return toast(day ? 'এই দিনে কোনো প্যানেলের প্রার্থী নেই' : 'কোনো প্যানেলে শ্রেণি-বিষয় দেওয়া নেই', 5000);
+  if (PN.dirty) toast('প্যানেলের বদল এখনো সেভ হয়নি — কাগজে এখনকার সাজানোই এসেছে', 5000);
+  pnWin('প্যানেলের নম্বরপত্র', pages.join(''), true);
 }
 
 /* ═════════════ ডেমো ক্লাস ও নিয়োগ — সারি, ডেমো দেওয়া, ফল, শিক্ষক-ভান্ডার, শাখা ও ইমেইল ═════════════ */
