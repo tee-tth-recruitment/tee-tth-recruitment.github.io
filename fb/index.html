@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="bn">
 <head>
 <meta charset="utf-8">
@@ -7,6 +7,7 @@
 <link rel="icon" href="../assets/tth-logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Baloo+Da+2:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
@@ -46,30 +47,53 @@ body{background:#7d838f;font-family:"Noto Sans Bengali",sans-serif;color:var(--i
   .page{margin:0;box-shadow:none;break-after:page;page-break-after:always}
   .page:last-child{break-after:auto;page-break-after:auto}
 }
-/* মাথা */
-.hd{display:flex;align-items:center;justify-content:center;gap:14px;padding:2px 0 8px}
-.hd img{width:58px;height:58px}
-.hd .o{font-family:"Baloo Da 2","Noto Sans Bengali";font-weight:800;font-size:34px;line-height:1.1;color:var(--blue);letter-spacing:.2px}
-.hd .o small{display:block;font-family:"Noto Sans Bengali";font-weight:600;font-size:12px;color:var(--mut);letter-spacing:0}
-.hd.sm img{width:44px;height:44px}
-.hd.sm .o{font-size:26px}
-.ttl{text-align:center;color:var(--green);font-weight:800;font-size:18px;line-height:1.45;margin:2px 0 8px}
-.intro{font-size:13px;line-height:1.75;text-align:justify;margin-bottom:14px}
-.cap{text-align:center;color:var(--red);font-weight:800;font-size:15.5px;margin:14px 0 6px}
+/* মাথা: দুই প্রতিষ্ঠানের নাম-লোগো */
+.page::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--yel),var(--green) 45%,var(--blue))}
+.hd{display:flex;align-items:center;justify-content:center;gap:16px;padding:4px 0 10px}
+.hd .br{display:flex;align-items:center;gap:10px}
+.hd img{width:56px;height:56px;border-radius:50%}
+.hd .o{font-family:"Baloo Da 2","Noto Sans Bengali";font-weight:800;font-size:27px;line-height:1.05;white-space:nowrap;letter-spacing:.1px}
+.hd .tee{color:#c4161c}
+.hd .tth{color:var(--blue)}
+.hd .dv{width:2px;height:44px;background:linear-gradient(180deg,transparent,#c9ced9 20%,#c9ced9 80%,transparent)}
+.hd.sm{padding:0 0 6px}
+.hd.sm img{width:40px;height:40px}
+.hd.sm .o{font-size:20px}
+.hd.sm .dv{height:32px}
+.rule{height:2px;margin:0 0 12px;background:linear-gradient(90deg,transparent,#c4161c 15%,var(--blue) 50%,var(--green) 85%,transparent);opacity:.55}
+/* শিরোনাম */
+.tt{text-align:center;margin:2px 0 12px}
+.tt .t1{color:var(--green);font-weight:800;font-size:22px;line-height:1.35}
+.tt .t2{display:inline-block;margin-top:6px;color:#0a5c2c;font-weight:700;font-size:14.5px;line-height:1.5;background:#e9f7ee;border:1px solid #b9e2c7;border-radius:9px;padding:5px 14px}
+.intro{font-size:13px;line-height:1.75;text-align:justify;margin-bottom:12px}
+/* ফল দেখার লিংক (প্রথম পাতা) */
+.cta{display:flex;align-items:center;gap:16px;background:linear-gradient(100deg,#fff7d1,#fffbe8);border:1.5px solid #f2cf4a;border-left:7px solid var(--red);border-radius:12px;padding:10px 16px;margin:4px 0 6px}
+.cta .cx{flex:1}
+.cta b{display:block;font-size:14px;color:var(--ink)}
+.cta .lk{font-family:"Baloo Da 2","Noto Sans Bengali";font-weight:800;font-size:25px;color:var(--blue);letter-spacing:.3px;line-height:1.25}
+.cta small{font-size:12px;color:var(--mut)}
+.cta .qr{width:84px;height:84px;flex:none;background:#fff;padding:5px;border-radius:8px;border:1px solid #e5d58a}
+.cta .qr svg{width:100%;height:100%;display:block}
+/* অংশের শিরোনাম: দুই পাশে রেখা */
+.cap{display:flex;align-items:center;gap:12px;color:var(--red);font-weight:800;font-size:15.5px;margin:14px 0 6px;white-space:nowrap}
+.cap::before,.cap::after{content:"";flex:1;height:1.5px;background:#e7b3b3}
+.cap.wt{color:#a15c00}
+.cap.wt::before,.cap.wt::after{background:#e8cfa6}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{border:1px solid var(--line);padding:3px 8px;line-height:1.45;vertical-align:middle}
 th{font-weight:700;font-size:12.5px;padding:5px 8px}
 .sch th{background:var(--green);color:#fff}
 .sch td{text-align:center;padding:6px 8px}
 .sch td.cs{line-height:1.6}
+.sch tr:nth-child(odd) td{background:#f4fbf6}
 .ls th{background:var(--yel);color:#111}
 .ls td.n{text-align:center;width:58px}
-.ls td.r{text-align:center;width:96px;font-weight:600}
+.ls td.r{text-align:center;width:96px;font-weight:700;color:#13265a}
 .ls td.d{text-align:center;width:250px;font-weight:700;font-size:14px;line-height:1.6;background:#fffdf0}
 .ls tr:nth-child(even) td:not(.d){background:#f7f8fb}
 .sec{margin-bottom:6px}
-.wt{color:#a15c00}
 .note{font-size:12px;color:var(--mut);text-align:center;margin-top:10px}
+.foot{font-size:12.5px}.foot b{color:var(--blue);font-weight:800;font-size:14px}
 </style>
 </head>
 <body>
@@ -87,11 +111,12 @@ th{font-weight:700;font-size:12.5px;padding:5px 8px}
   <details>
     <summary>✏️ লেখা বদলান (এই কম্পিউটারে মনে থাকে)</summary>
     <div class="ed">
-      <label>প্রতিষ্ঠানের নাম (মাথায়)<input id="eOrg"></label>
-      <label>নামের নিচের ছোট লেখা (না চাইলে খালি)<input id="eSub"></label>
-      <label class="w">শিরোনাম<input id="eTtl"></label>
+      <label>প্রথম প্রতিষ্ঠানের নাম (লাল লোগোর পাশে)<input id="eOrg1"></label>
+      <label>দ্বিতীয় প্রতিষ্ঠানের নাম (নীল লোগোর পাশে)<input id="eOrg2"></label>
+      <label class="w">শিরোনাম<input id="eTtl1"></label>
+      <label class="w">শিরোনামের নিচে বন্ধনীর লেখা<input id="eTtl2"></label>
       <label class="w">প্রথম পাতার লেখা<textarea id="eIntro" rows="3"></textarea></label>
-      <label>শেষের ছোট লেখা (প্রতি পাতার নিচে)<input id="eFoot"></label>
+      <label>প্রতি পাতার নিচের লেখা ({লিংক} = ফল দেখার ছোট লিংক)<input id="eFoot"></label>
       <label><br><button id="eReset" class="alt" type="button">শুরুর লেখায় ফেরো</button></label>
     </div>
   </details>
@@ -106,14 +131,19 @@ var bn = function (x) { return String(x == null ? '' : x).replace(/[0-9]/g, func
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var D = null;
 var DEF = {
-  org: 'টেকনিক টিচিং হোম', sub: '',
-  ttl: '{শিরোনাম} (প্রাথমিকভাবে মনোনীত প্রার্থীদের তালিকা)',
+  org1: 'টেকনিক ইজি এডুকেশন', org2: 'টেকনিক টিচিং হোম',
+  ttl1: '{শিরোনাম}',
+  ttl2: 'লিখিত পরীক্ষায় উত্তীর্ণ ও ডেমো/প্রশিক্ষণ ক্লাসের জন্য প্রাথমিকভাবে মনোনীত প্রার্থীগণের তালিকা',
   intro: 'প্রাথমিকভাবে মনোনীত প্রার্থীদের প্রশিক্ষণ ও ডেমো ক্লাস নিচে উল্লেখিত তারিখ ও সময় অনুযায়ী অনুষ্ঠিত হবে। উক্ত ক্লাসে অংশগ্রহণ করা বাধ্যতামূলক। যে বিষয়ে ক্লাস নিতে ইচ্ছুক সেই বিষয়ের উপর টেকনিক টিচিং হোম-এর শিক্ষক-শিক্ষিকা ও পরিচালক স্যারের সামনে প্রার্থীকে ৫ মিনিটের একটি ক্লাস নিতে হবে। প্রার্থীগণ যে বিষয়ে ক্লাস নিতে ইচ্ছুক, সে বিষয়ের যেকোনো একটি অধ্যায়/অনুশীলনীর উপর ভালোভাবে প্রস্তুতি নিয়ে আসবেন। প্রবেশপত্রের প্রিন্ট কপি সঙ্গে আনতে হবে।',
-  foot: 'নিজের ফল দেখুন: tee-tth-recruitment.github.io/a/'
+  foot: 'নিজের ফল দেখুন: {লিংক}'
 };
-var KEYS = { org: 'eOrg', sub: 'eSub', ttl: 'eTtl', intro: 'eIntro', foot: 'eFoot' };
-function txt(k) { try { var v = localStorage.getItem('rc_fb_' + k); return v == null ? DEF[k] : v; } catch (e) { return DEF[k]; } }
-function title() { return txt('ttl').replace(/\{শিরোনাম\}/g, (D && D.title) || 'শিক্ষক নিয়োগ পরীক্ষা'); }
+var KEYS = { org1: 'eOrg1', org2: 'eOrg2', ttl1: 'eTtl1', ttl2: 'eTtl2', intro: 'eIntro', foot: 'eFoot' };
+function txt(k) { try { var v = localStorage.getItem('rc_fb2_' + k); return v == null ? DEF[k] : v; } catch (e) { return DEF[k]; } }
+function title() { return txt('ttl1').replace(/\{শিরোনাম\}/g, (D && D.title) || 'শিক্ষক নিয়োগ পরীক্ষা'); }
+// ফল দেখার লিংক: সেটিংসের ছোট লিংক (না থাকলে সাইটের /r/)
+function link() { var u = String((D && D.short) || '').trim() || ((D && D.site) || 'https://tee-tth-recruitment.github.io') + '/r/'; return /^https?:\/\//.test(u) ? u : 'https://' + u; }
+function linkShow() { return link().replace(/^https?:\/\//, '').replace(/\/$/, ''); }
+function qrSvg(u) { try { var q = qrcode(0, 'M'); q.addData(u); q.make(); return q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); } catch (e) { return ''; } }
 
 async function api(fn, args) {
   var r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [], auth: localStorage.getItem('rc_auth') || '' }) });
@@ -122,8 +152,8 @@ async function api(fn, args) {
 
 /* ---------- পাতা তৈরি ---------- */
 function head(first) {
-  var s = txt('sub');
-  return '<div class="hd' + (first ? '' : ' sm') + '"><img src="../assets/tth-logo.png" alt=""><div class="o">' + esc(txt('org')) + (s ? '<small>' + esc(s) + '</small>' : '') + '</div></div>';
+  return '<div class="hd' + (first ? '' : ' sm') + '"><div class="br"><img src="../assets/tee-logo.png" alt=""><span class="o tee">' + esc(txt('org1')) + '</span></div>' +
+    (txt('org1') && txt('org2') ? '<i class="dv"></i>' : '') + '<div class="br"><span class="o tth">' + esc(txt('org2')) + '</span><img src="../assets/tth-logo.png" alt=""></div></div><div class="rule"></div>';
 }
 function dayOf(id) { return (D.days || []).filter(function (d) { return d.id === id; })[0] || null; }
 function dayText(id) { var d = dayOf(id); return d ? esc(d.date) + '<br>' + esc(d.time) : 'পরে জানানো হবে'; }
@@ -140,13 +170,13 @@ function schedule() {
   D.groups.forEach(function (g) { g.pass.forEach(function (p) { if (p.day) { var k = by[p.day] = by[p.day] || []; var t = g.cls + ' (' + g.subject + ')'; if (k.indexOf(t) < 0) k.push(t); } }); });
   var rows = (D.days || []).filter(function (d) { return by[d.id]; });
   if (!rows.length) return '';
-  return '<div class="cap">প্রশিক্ষণ/ডেমো ক্লাসের তারিখ ও সময়</div><table class="sch"><tr><th style="width:170px">তারিখ ও বার</th><th style="width:170px">সময়</th><th>শ্রেণি ও বিষয়</th></tr>' +
+  return '<div class="cap"><span>প্রশিক্ষণ/ডেমো ক্লাসের তারিখ ও সময়</span></div><table class="sch"><tr><th style="width:170px">তারিখ ও বার</th><th style="width:170px">সময়</th><th>শ্রেণি ও বিষয়</th></tr>' +
     rows.map(function (d) { return '<tr><td>' + esc(d.date).replace(' (', '<br>(') + '</td><td>' + esc(d.time) + '</td><td class="cs">' + by[d.id].map(esc).join('<br>') + '</td></tr>'; }).join('') + '</table>';
 }
 // একটা শ্রেণি-বিষয়ের তালিকা (সারির টুকরো দিলে চলমান অংশ)
 function section(g, kind, L, from, cont) {
   var dcol = kind === 'pass' && showDay();
-  var h = '<div class="sec"><div class="cap' + (kind === 'wait' ? ' wt' : '') + '">শ্রেণি: ' + esc(g.cls) + ' (বিষয়: ' + esc(g.subject) + ')' + (kind === 'wait' ? ' — অপেক্ষমাণ তালিকা' : '') + (cont ? ' (আগের পাতার পর)' : '') + '</div>' +
+  var h = '<div class="sec"><div class="cap' + (kind === 'wait' ? ' wt' : '') + '"><span>শ্রেণি: ' + esc(g.cls) + ' (বিষয়: ' + esc(g.subject) + ')' + (kind === 'wait' ? ' — অপেক্ষমাণ তালিকা' : '') + (cont ? ' (আগের পাতার পর)' : '') + '</span></div>' +
     '<table class="ls"><tr><th>ক্র. নং</th><th>নাম</th><th>রোল নং</th>' + (dcol ? '<th>প্রশিক্ষণ/ডেমো ক্লাসের তারিখ ও সময়</th>' : '') + '</tr>';
   L.forEach(function (p, i) {
     var dc = '';
@@ -157,7 +187,7 @@ function section(g, kind, L, from, cont) {
 }
 function newPage(first) {
   var pg = document.createElement('div'); pg.className = 'page';
-  pg.innerHTML = head(first) + '<div class="body"></div><div class="foot"><span>' + esc(txt('foot')) + '</span><span class="pn"></span></div>';
+  pg.innerHTML = head(first) + '<div class="body"></div><div class="foot"><span>' + esc(txt('foot')).replace(/\{লিংক\}/g, '<b>' + esc(linkShow()) + '</b>') + '</span><span class="pn"></span></div>';
   $('pages').appendChild(pg);
   return pg.querySelector('.body');
 }
@@ -165,7 +195,10 @@ var fits = function (b) { return b.scrollHeight <= b.clientHeight + 1; };
 function draw() {
   $('pages').innerHTML = '';
   var b = newPage(true);
-  b.innerHTML = '<div class="ttl">' + esc(title()) + '</div>' + (txt('intro') ? '<div class="intro">' + esc(txt('intro')) + '</div>' : '') + (showDay() ? schedule() : '');
+  b.innerHTML = '<div class="tt"><div class="t1">' + esc(title()) + '</div>' + (txt('ttl2') ? '<div class="t2">(' + esc(txt('ttl2')) + ')</div>' : '') + '</div>' +
+    (txt('intro') ? '<div class="intro">' + esc(txt('intro')) + '</div>' : '') +
+    '<div class="cta"><div class="cx"><b>🔎 নিজের ফল ও প্রশিক্ষণের দিন দেখুন</b><div class="lk">' + esc(linkShow()) + '</div><small>রোল নম্বর ও আবেদনের মোবাইল নম্বর দিয়ে — অথবা পাশের QR কোড স্ক্যান করুন</small></div><div class="qr">' + qrSvg(link()) + '</div></div>' +
+    (showDay() ? schedule() : '');
   var parts = [];
   D.groups.forEach(function (g) { if (g.pass.length) parts.push([g, 'pass', sorted(g.pass)]); });
   if ($('oWait').checked) D.groups.forEach(function (g) { if (g.wait.length) parts.push([g, 'wait', sorted(g.wait)]); });
@@ -251,9 +284,9 @@ async function start() {
   $('msg').innerHTML = warn.join('<br>');
   Object.keys(KEYS).forEach(function (k) {
     var el = $(KEYS[k]); el.value = txt(k);
-    el.oninput = function () { try { localStorage.setItem('rc_fb_' + k, el.value); } catch (e) {} clearTimeout(window._t); window._t = setTimeout(draw, 300); };
+    el.oninput = function () { try { localStorage.setItem('rc_fb2_' + k, el.value); } catch (e) {} clearTimeout(window._t); window._t = setTimeout(draw, 300); };
   });
-  $('eReset').onclick = function () { Object.keys(KEYS).forEach(function (k) { try { localStorage.removeItem('rc_fb_' + k); } catch (e) {} $(KEYS[k]).value = DEF[k]; }); draw(); };
+  $('eReset').onclick = function () { Object.keys(KEYS).forEach(function (k) { try { localStorage.removeItem('rc_fb2_' + k); } catch (e) {} $(KEYS[k]).value = DEF[k]; }); draw(); };
   ['oWait', 'oDay', 'oRank'].forEach(function (k) { $(k).onchange = draw; });
   $('zBtn').onclick = allImages; $('fBtn').onclick = toPdf; $('pBtn').onclick = function () { window.print(); };
   try { await document.fonts.ready; } catch (e) {}
