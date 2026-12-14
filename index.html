@@ -3062,6 +3062,8 @@ function rsDraw() {
   var A = RS.all;
   h += '<div class="card"><h3>' + icon('share') + 'ফেসবুকের ফলাফল-শিট</h3><div class="tiny" style="margin-bottom:10px">চূড়ান্ত শ্রেণি-বিষয়ের উত্তীর্ণদের তালিকা (প্রশিক্ষণ/ডেমো ক্লাসের তারিখ-সময়সহ) A4 পাতায় সাজানো — প্রতিটা পাতা JPG বা পুরোটা PDF নামিয়ে ফেসবুকে দিন। নতুন শ্রেণি-বিষয় চূড়ান্ত হলে আবার খুললেই সেগুলোও আসবে।</div>' +
     '<a class="btn pri" href="fb/" target="_blank" rel="noopener">📰 ফলাফল-শিট খুলুন (JPG / PDF)</a></div>';
+  // ২গ) ফলাফলে ভিন্ন নামে দেখানো (ভুল নামে নেওয়া শ্রেণি-বিষয়)
+  if (canSec()) h += rsLblCard(d);
   h += '<div class="card"><h3>' + icon('grid') + 'সবগুলোতে একই নিয়ম</h3><div class="tabs">' + [['cut', 'কাটমার্ক'], ['top', 'উপর থেকে কতজন']].map(function (m) {
     return '<button class="' + (A.mode === m[0] ? 'on' : '') + '" onclick="RS.all.mode=\'' + m[0] + '\';rsDraw()">' + m[1] + '</button>'; }).join('') + '</div>' +
     '<div class="grid g3" style="align-items:end"><div class="fld"><label>' + (A.mode === 'cut' ? 'উত্তীর্ণ: অন্তত কত নম্বর' : 'উত্তীর্ণ: উপর থেকে কতজন') + '</label><input class="in" id="raP" inputmode="decimal" value="' + esc(A.pass) + '" oninput="RS.all.pass=enNum(this.value)"></div>' +
@@ -3079,7 +3081,7 @@ function rsDraw() {
     }).join('') + '</table></div><div class="tiny" style="margin-top:6px">সারিতে চাপলে নিচে সেই শ্রেণি-বিষয়ের মেধাক্রম ও নির্বাচন খুলবে। ছাপা, এক্সেল ও PDF-এ শুধু উত্তীর্ণ ও অপেক্ষমাণরা থাকেন।</div>' : '<div class="empty">কোনো অনুমোদিত প্রার্থী নেই।</div>') + '</div>';
   // ৪) বার্তা
   var T = d.text, M = d.mail;
-  $('rsBox').innerHTML = h; h = ''; rsPhBind();
+  $('rsBox').innerHTML = h; h = ''; rsPhBind(); if ($('rlSub')) rsLblPick();
   h += '<details class="card"><summary style="cursor:pointer;font-weight:700;font-size:16px">' + icon('sms') + ' ফলের বার্তা — পাতা ও ইমেইলের লেখা' + (M.on ? ' <span class="chip ok">ইমেইল চালু</span>' : ' <span class="chip">ইমেইল বন্ধ</span>') + '</summary><div style="margin-top:12px">' +
     '<div class="tiny" style="margin-bottom:10px">ঘর: {নাম} {রোল} {শ্রেণি} {বিষয়} {প্রশিক্ষণের তারিখ}। ফলাফলের পাতায় প্রার্থী এই লেখা দেখবেন।</div><div class="grid g2">' +
     fld('rtPass', 'উত্তীর্ণ — পাতার লেখা', T.pass, true) + fld('rtWait', 'অপেক্ষমাণ — পাতার লেখা', T.wait, true) +
@@ -3396,6 +3398,34 @@ function rsPdf(btn) {
   busy(btn, callServer('apiResultPdf')).then(function (r) {
     toast('ড্রাইভে রাখা হয়েছে: ' + r.name, 7000, ['খুলুন', function () { window.open(r.url, '_blank'); }]);
   });
+}
+
+/* ---------- ফলাফলে ভিন্ন নাম: ভুল নামে নেওয়া শ্রেণি-বিষয় (যেমন ১১শ-১২শ ইসলাম শিক্ষা → ৯ম-১০ম) শুধু ফলাফলে ঠিক নামে ---------- */
+function rsLblCard(d) {
+  var L = d.lbl || {}, keys = Object.keys(L), subs = d.subs || [];
+  var raw = function (x) { return (x.rc || x.cls) + ' — ' + (x.rs || x.subject); };
+  var rows = keys.map(function (k) {
+    var p = k.split('|'), sub = subs.filter(function (x) { return (x.rc || x.cls) === p[0] && (x.rs || x.subject) === p[1]; })[0];
+    return '<tr><td>' + esc(p[0] + ' — ' + p[1]) + '</td><td>→ <b>' + esc(L[k].cls + ' — ' + L[k].subject) + '</b></td><td class="r">' +
+      (sub ? '<button class="btn sm ghost" onclick="rsLblSave(this,\'' + sub.id + '\',\'\',\'\')">✕ আগের নামে ফেরাও</button>' : '') + '</td></tr>';
+  }).join('');
+  return '<details class="card"><summary style="cursor:pointer;font-weight:700;font-size:16px">✏️ ফলাফলে ভিন্ন নামে দেখানো' + (keys.length ? ' <span class="chip warn">' + N(keys.length) + 'টি</span>' : '') + '</summary>' +
+    '<div class="tiny" style="margin:8px 0">কোনো শ্রেণি-বিষয় ভুল নামে নেওয়া হয়ে থাকলে (যেমন "১১শ-১২শ — ইসলাম শিক্ষা", আসলে ৯ম-১০ম) এখানে ঠিক নাম দিন। শুধু ফলাফলে বদলাবে — প্রার্থীর ফলাফলের পাতা, ইমেইল, SMS, ছাপা/এক্সেল/PDF আর ফেসবুকের ফলাফল-শিটে। প্রবেশপত্র, আসন, হাজিরা, প্রশিক্ষণসহ বাকি সব আগের নামেই থাকবে।</div>' +
+    (rows ? '<div class="tw"><table class="t"><tr><th>যে নামে নেওয়া</th><th>ফলাফলে দেখাবে</th><th></th></tr>' + rows + '</table></div>' : '') +
+    '<div class="grid g3" style="align-items:end;margin-top:10px"><div class="fld"><label>শ্রেণি-বিষয় (যে নামে নেওয়া)</label><select class="in" id="rlSub" onchange="rsLblPick()">' +
+    subs.map(function (x) { return '<option value="' + esc(x.id) + '" data-c="' + esc(x.rc || x.cls) + '" data-s="' + esc(x.rs || x.subject) + '">' + esc(raw(x)) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="fld"><label>ফলাফলে শ্রেণি</label><input class="in" id="rlCls" placeholder="যেমন ৯ম-১০ম"></div>' +
+    '<div class="fld"><label>ফলাফলে বিষয়</label><input class="in" id="rlSubj"></div></div>' +
+    '<div class="btns" style="margin-top:8px"><button class="btn pri sm" onclick="rsLblSave(this)">সেভ</button></div></details>';
+}
+function rsLblPick() {
+  var o = $('rlSub') && $('rlSub').selectedOptions[0]; if (!o) return;
+  var m = (RS.st.lbl || {})[o.dataset.c + '|' + o.dataset.s];
+  $('rlCls').value = m ? m.cls : o.dataset.c; $('rlSubj').value = m ? m.subject : o.dataset.s;
+}
+function rsLblSave(btn, id, c, sj) {
+  if (id === undefined) { id = $('rlSub').value; c = $('rlCls').value.trim(); sj = $('rlSubj').value.trim(); }
+  busy(btn, callServer('apiResultLabel', [id, c, sj])).then(function (d) { RS.st = d; rsDraw(); toast('সেভ হয়েছে — ফলাফলের সব জায়গায় এই নাম'); });
 }
 
 /* ═════════════ প্রশিক্ষণ ও ডেমো ক্লাস — দিন ও বেলা, শ্রেণি-বিষয়ের বাঁটোয়ারা, চূড়ান্ত, ইমেইল ═════════════ */
