@@ -3481,7 +3481,7 @@ function trDraw() {
       '<button class="btn" onclick="trAuto()">' + icon('renew') + 'নিজে সাজাও</button><button class="btn" onclick="trSavePlan(this)">সেভ (খসড়া)</button><button class="btn ok" onclick="trFinal(this,true)">' + icon('check') + 'চূড়ান্ত করুন</button>') +
       '<span class="sp"></span><button class="btn sm" onclick="trPrint(this)">' + icon('dl') + 'দিন ধরে তালিকা ছাপা</button><button class="btn sm" onclick="trCsv(this)">' + icon('dl') + 'এক্সেল</button></div>' +
       '<div class="tiny" style="margin-top:8px">' + (fin ? 'চূড়ান্ত — প্রার্থীরা ফলাফলের পাতায় নিজের দিন দেখছেন। বদলাতে খুলুন (খুললে আবার চূড়ান্ত না করা পর্যন্ত পাতায় দিন দেখাবে না)।' :
-        'একটা শ্রেণি-বিষয়ের সবাই সবসময় একই দিনে — দুই দিনে ভাগ হয় না। "নিজে সাজাও" একই ধরনের বিষয় (যেমন সব শ্রেণির গণিত ও উচ্চতর গণিত) একসাথে একই দিনে বসায় — ধরন নাম দেখে নিজে বসে, "ধরন" ঘরে বদলানো যায় (একই নাম দিলে একসাথে যায়)। বড় পর্দায় শ্রেণি-বিষয়ের চিপ টেনে অন্য দিনে ফেলা যায়; কোনো দিন সর্বোচ্চের বেশি হলে লাল দেখায় — তখন হাতে সরান বা দিনের "সর্বোচ্চ" বাড়ান।') + '</div>';
+        'একটা শ্রেণি-বিষয়ের সবাই সবসময় একই দিনে — দুই দিনে ভাগ হয় না। "নিজে সাজাও" একই ধরনের বিষয় (যেমন সব শ্রেণির গণিত ও উচ্চতর গণিত) একসাথে একই দিনে বসায়, আর সবচেয়ে কম প্রার্থীর দিনটা শুক্রবারে রাখে — ধরন নাম দেখে নিজে বসে, "ধরন" ঘরে বদলানো যায় (একই নাম দিলে একসাথে যায়)। বড় পর্দায় শ্রেণি-বিষয়ের চিপ টেনে অন্য দিনে ফেলা যায়; কোনো দিন সর্বোচ্চের বেশি হলে লাল দেখায় — তখন হাতে সরান বা দিনের "সর্বোচ্চ" বাড়ান।') + '</div>';
   }
   h += '</div>';
   // ৩) দিন পাননি (চূড়ান্তের পরে উত্তীর্ণ হওয়া)
@@ -3533,10 +3533,20 @@ function trAuto() {
     broke.push(k);
     g.subs.slice().sort(function (a, b) { return b.n - a.n; }).forEach(function (x) { var d = free()[0]; plan[x.id] = [{ d: d.id, n: 0 }]; load[d.id] += x.n; });
   });
+  // সবচেয়ে কম ভাগটা শুক্রবারে (ছুটির দিন) — দুই দিনের বিষয়গুলো অদলবদল, সর্বোচ্চ ছাড়ালে নয়
+  var fri = TR.days.filter(function (d) { return new Date(d.date + 'T00:00:00').getDay() === 5; })[0], movedFri = false;
+  if (fri) {
+    var lite = TR.days.slice().sort(function (a, b) { return load[a.id] - load[b.id]; })[0];
+    if (lite.id !== fri.id && load[lite.id] < load[fri.id] && load[lite.id] <= fri.cap && load[fri.id] <= lite.cap) {
+      Object.keys(plan).forEach(function (id) { var p = plan[id][0]; if (p.d === lite.id) p.d = fri.id; else if (p.d === fri.id) p.d = lite.id; });
+      var t = load[lite.id]; load[lite.id] = load[fri.id]; load[fri.id] = t;
+    }
+    movedFri = TR.days.every(function (d) { return load[fri.id] <= load[d.id]; });
+  }
   TR.plan = plan; trDraw();
   var over = TR.days.filter(function (d) { return load[d.id] > d.cap; });
   toast(over.length ? '⚠️ ' + N(over.length) + 'টি দিনে সর্বোচ্চের বেশি — লাল দিন থেকে কোনো শ্রেণি-বিষয় হাতে সরান, অথবা "সর্বোচ্চ" বাড়ান' :
-    broke.length ? '⚠️ ' + broke.join(', ') + ' — এক দিনে আঁটেনি, তাই একাধিক দিনে গেছে (দিনের "সর্বোচ্চ" বাড়ালে একসাথে যাবে)' : 'সাজানো হয়েছে — একই ধরনের বিষয় একই দিনে। দেখে "সেভ" বা "চূড়ান্ত" করুন', 7000);
+    broke.length ? '⚠️ ' + broke.join(', ') + ' — এক দিনে আঁটেনি, তাই একাধিক দিনে গেছে (দিনের "সর্বোচ্চ" বাড়ালে একসাথে যাবে)' : 'সাজানো হয়েছে — একই ধরনের বিষয় একই দিনে' + (movedFri ? ', সবচেয়ে কম প্রার্থী শুক্রবারে' : '') + '। দেখে "সেভ" বা "চূড়ান্ত" করুন', 7000);
 }
 function trSavePlan(btn) { return busy(btn, callServer('apiTrainSavePlan', [TR.plan, TR.fam])).then(function (st) { trSet(st); toast('খসড়া সেভ হয়েছে'); }); }
 function trFinal(btn, on) {
