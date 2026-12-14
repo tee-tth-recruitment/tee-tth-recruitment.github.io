@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=900">
+<title>ফেসবুকের ফলাফল-শিট — শিক্ষক নিয়োগ</title>
+<link rel="icon" href="../assets/tth-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Baloo+Da+2:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--blue:#1747b8;--green:#0b7d3b;--red:#c81e1e;--yel:#ffe45c;--ink:#141821;--line:#3a3f4a;--mut:#5b6170}
+@page{size:A4 portrait;margin:0}
+body{background:#7d838f;font-family:"Noto Sans Bengali",sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#bar{position:sticky;top:0;z-index:5;background:#13265a;color:#fff;padding:10px 18px;box-shadow:0 4px 14px rgba(0,0,0,.3);font-size:14px}
+#bar .row{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;max-width:1100px;margin:0 auto}
+#bar b{font-size:15px}
+#bar .sp{flex:1}
+#bar button{font:inherit;font-weight:700;border:0;border-radius:9px;padding:8px 14px;cursor:pointer;background:linear-gradient(180deg,#ffe48a,#f2c44a);color:#13265a}
+#bar button.alt{background:#fff}
+#bar button:disabled{opacity:.5;cursor:not-allowed}
+#bar label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
+#bar details{max-width:1100px;margin:8px auto 0}
+#bar summary{cursor:pointer;color:#ffe48a;font-weight:700}
+#bar .ed{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#bar .ed label{display:block;font-size:12px;color:#cfd8ee;white-space:normal}
+#bar .ed input,#bar .ed textarea{width:100%;font:13px "Noto Sans Bengali",sans-serif;border-radius:7px;border:1px solid #445;padding:6px 8px;margin-top:3px}
+#bar .ed .w{grid-column:1/-1}
+#prog{max-width:1100px;margin:6px auto 0;font-size:13px;color:#ffe9a8;display:none}
+#prog.on{display:block}
+#msg{max-width:700px;margin:40px auto;background:#fff;border-radius:12px;padding:20px;font-size:15px;line-height:1.7}
+#pages{padding:24px 0}
+.pbar{width:794px;margin:0 auto 6px;display:flex;justify-content:space-between;align-items:center;color:#fff;font-size:13px;font-weight:600}
+.pbar button{font:inherit;font-size:12px;border:0;border-radius:7px;padding:3px 10px;cursor:pointer;background:#fff;color:#13265a;font-weight:700}
+.page{width:794px;height:1123px;background:#fff;margin:0 auto 24px;padding:30px 40px 0;position:relative;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.page::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,var(--blue),var(--green) 55%,var(--yel))}
+.body{flex:1;min-height:0;overflow:hidden}
+.foot{flex:none;height:38px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid #d5d9e2;font-size:11px;color:var(--mut)}
+@media print{
+  body{background:#fff}
+  #bar,#msg,.pbar{display:none!important}
+  #pages{padding:0}
+  .page{margin:0;box-shadow:none;break-after:page;page-break-after:always}
+  .page:last-child{break-after:auto;page-break-after:auto}
+}
+/* মাথা */
+.hd{display:flex;align-items:center;justify-content:center;gap:14px;padding:2px 0 8px}
+.hd img{width:58px;height:58px}
+.hd .o{font-family:"Baloo Da 2","Noto Sans Bengali";font-weight:800;font-size:34px;line-height:1.1;color:var(--blue);letter-spacing:.2px}
+.hd .o small{display:block;font-family:"Noto Sans Bengali";font-weight:600;font-size:12px;color:var(--mut);letter-spacing:0}
+.hd.sm img{width:44px;height:44px}
+.hd.sm .o{font-size:26px}
+.ttl{text-align:center;color:var(--green);font-weight:800;font-size:18px;line-height:1.45;margin:2px 0 8px}
+.intro{font-size:13px;line-height:1.75;text-align:justify;margin-bottom:14px}
+.cap{text-align:center;color:var(--red);font-weight:800;font-size:15.5px;margin:14px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid var(--line);padding:3px 8px;line-height:1.45;vertical-align:middle}
+th{font-weight:700;font-size:12.5px;padding:5px 8px}
+.sch th{background:var(--green);color:#fff}
+.sch td{text-align:center;padding:6px 8px}
+.sch td.cs{line-height:1.6}
+.ls th{background:var(--yel);color:#111}
+.ls td.n{text-align:center;width:58px}
+.ls td.r{text-align:center;width:96px;font-weight:600}
+.ls td.d{text-align:center;width:250px;font-weight:700;font-size:14px;line-height:1.6;background:#fffdf0}
+.ls tr:nth-child(even) td:not(.d){background:#f7f8fb}
+.sec{margin-bottom:6px}
+.wt{color:#a15c00}
+.note{font-size:12px;color:var(--mut);text-align:center;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div class="row">
+    <b>📰 ফেসবুকের ফলাফল-শিট</b>
+    <label><input type="checkbox" id="oWait"> অপেক্ষমাণ তালিকাও</label>
+    <label><input type="checkbox" id="oDay" checked> প্রশিক্ষণের তারিখ-সময়</label>
+    <label><input type="checkbox" id="oRank"> মেধাক্রমে সাজাও</label>
+    <span class="sp"></span>
+    <button id="zBtn">🖼️ সব পাতা JPG (ZIP)</button>
+    <button id="fBtn">📄 PDF নামাও</button>
+    <button id="pBtn" class="alt">🖨️ প্রিন্ট</button>
+  </div>
+  <details>
+    <summary>✏️ লেখা বদলান (এই কম্পিউটারে মনে থাকে)</summary>
+    <div class="ed">
+      <label>প্রতিষ্ঠানের নাম (মাথায়)<input id="eOrg"></label>
+      <label>নামের নিচের ছোট লেখা (না চাইলে খালি)<input id="eSub"></label>
+      <label class="w">শিরোনাম<input id="eTtl"></label>
+      <label class="w">প্রথম পাতার লেখা<textarea id="eIntro" rows="3"></textarea></label>
+      <label>শেষের ছোট লেখা (প্রতি পাতার নিচে)<input id="eFoot"></label>
+      <label><br><button id="eReset" class="alt" type="button">শুরুর লেখায় ফেরো</button></label>
+    </div>
+  </details>
+  <div id="prog"></div>
+</div>
+<div id="msg">লোড হচ্ছে…</div>
+<div id="pages"></div>
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycbyfL1EUYdUrfEqIwvBVi2Ia8J8sEqXA4Byo78EaccmH-9oIb3YAnHil0SjlUS-YdFCH/exec';
+var $ = function (id) { return document.getElementById(id); };
+var bn = function (x) { return String(x == null ? '' : x).replace(/[0-9]/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var D = null;
+var DEF = {
+  org: 'টেকনিক টিচিং হোম', sub: '',
+  ttl: '{শিরোনাম} (প্রাথমিকভাবে মনোনীত প্রার্থীদের তালিকা)',
+  intro: 'প্রাথমিকভাবে মনোনীত প্রার্থীদের প্রশিক্ষণ ও ডেমো ক্লাস নিচে উল্লেখিত তারিখ ও সময় অনুযায়ী অনুষ্ঠিত হবে। উক্ত ক্লাসে অংশগ্রহণ করা বাধ্যতামূলক। যে বিষয়ে ক্লাস নিতে ইচ্ছুক সেই বিষয়ের উপর টেকনিক টিচিং হোম-এর শিক্ষক-শিক্ষিকা ও পরিচালক স্যারের সামনে প্রার্থীকে ৫ মিনিটের একটি ক্লাস নিতে হবে। প্রার্থীগণ যে বিষয়ে ক্লাস নিতে ইচ্ছুক, সে বিষয়ের যেকোনো একটি অধ্যায়/অনুশীলনীর উপর ভালোভাবে প্রস্তুতি নিয়ে আসবেন। প্রবেশপত্রের প্রিন্ট কপি সঙ্গে আনতে হবে।',
+  foot: 'নিজের ফল দেখুন: tee-tth-recruitment.github.io/a/'
+};
+var KEYS = { org: 'eOrg', sub: 'eSub', ttl: 'eTtl', intro: 'eIntro', foot: 'eFoot' };
+function txt(k) { try { var v = localStorage.getItem('rc_fb_' + k); return v == null ? DEF[k] : v; } catch (e) { return DEF[k]; } }
+function title() { return txt('ttl').replace(/\{শিরোনাম\}/g, (D && D.title) || 'শিক্ষক নিয়োগ পরীক্ষা'); }
+
+async function api(fn, args) {
+  var r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [], auth: localStorage.getItem('rc_auth') || '' }) });
+  var j = await r.json(); if (!j.ok) throw new Error(j.error); return j.data;
+}
+
+/* ---------- পাতা তৈরি ---------- */
+function head(first) {
+  var s = txt('sub');
+  return '<div class="hd' + (first ? '' : ' sm') + '"><img src="../assets/tth-logo.png" alt=""><div class="o">' + esc(txt('org')) + (s ? '<small>' + esc(s) + '</small>' : '') + '</div></div>';
+}
+function dayOf(id) { return (D.days || []).filter(function (d) { return d.id === id; })[0] || null; }
+function dayText(id) { var d = dayOf(id); return d ? esc(d.date) + '<br>' + esc(d.time) : 'পরে জানানো হবে'; }
+function showDay() { return $('oDay').checked && D.groups.some(function (g) { return g.pass.some(function (p) { return p.day; }); }); }
+function sorted(L) {
+  L = L.slice();
+  if ($('oRank').checked) return L.sort(function (a, b) { return a.rank - b.rank; });
+  var ord = {}; (D.days || []).forEach(function (d, i) { ord[d.id] = i; });
+  return L.sort(function (a, b) { var x = a.day in ord ? ord[a.day] : 99, y = b.day in ord ? ord[b.day] : 99; return x - y || (a.roll < b.roll ? -1 : 1); });
+}
+// প্রথম পাতার সূচি: দিন → সেই দিনের শ্রেণি-বিষয়
+function schedule() {
+  var by = {};
+  D.groups.forEach(function (g) { g.pass.forEach(function (p) { if (p.day) { var k = by[p.day] = by[p.day] || []; var t = g.cls + ' (' + g.subject + ')'; if (k.indexOf(t) < 0) k.push(t); } }); });
+  var rows = (D.days || []).filter(function (d) { return by[d.id]; });
+  if (!rows.length) return '';
+  return '<div class="cap">প্রশিক্ষণ/ডেমো ক্লাসের তারিখ ও সময়</div><table class="sch"><tr><th style="width:170px">তারিখ ও বার</th><th style="width:170px">সময়</th><th>শ্রেণি ও বিষয়</th></tr>' +
+    rows.map(function (d) { return '<tr><td>' + esc(d.date).replace(' (', '<br>(') + '</td><td>' + esc(d.time) + '</td><td class="cs">' + by[d.id].map(esc).join('<br>') + '</td></tr>'; }).join('') + '</table>';
+}
+// একটা শ্রেণি-বিষয়ের তালিকা (সারির টুকরো দিলে চলমান অংশ)
+function section(g, kind, L, from, cont) {
+  var dcol = kind === 'pass' && showDay();
+  var h = '<div class="sec"><div class="cap' + (kind === 'wait' ? ' wt' : '') + '">শ্রেণি: ' + esc(g.cls) + ' (বিষয়: ' + esc(g.subject) + ')' + (kind === 'wait' ? ' — অপেক্ষমাণ তালিকা' : '') + (cont ? ' (আগের পাতার পর)' : '') + '</div>' +
+    '<table class="ls"><tr><th>ক্র. নং</th><th>নাম</th><th>রোল নং</th>' + (dcol ? '<th>প্রশিক্ষণ/ডেমো ক্লাসের তারিখ ও সময়</th>' : '') + '</tr>';
+  L.forEach(function (p, i) {
+    var dc = '';
+    if (dcol && (i === 0 || L[i - 1].day !== p.day)) { var n = 1; while (i + n < L.length && L[i + n].day === p.day) n++; dc = '<td class="d" rowspan="' + n + '">' + dayText(p.day) + '</td>'; }
+    h += '<tr><td class="n">' + bn(from + i + 1) + '.</td><td>' + esc(p.name) + '</td><td class="r">' + bn(p.roll) + '</td>' + dc + '</tr>';
+  });
+  return h + '</table></div>';
+}
+function newPage(first) {
+  var pg = document.createElement('div'); pg.className = 'page';
+  pg.innerHTML = head(first) + '<div class="body"></div><div class="foot"><span>' + esc(txt('foot')) + '</span><span class="pn"></span></div>';
+  $('pages').appendChild(pg);
+  return pg.querySelector('.body');
+}
+var fits = function (b) { return b.scrollHeight <= b.clientHeight + 1; };
+function draw() {
+  $('pages').innerHTML = '';
+  var b = newPage(true);
+  b.innerHTML = '<div class="ttl">' + esc(title()) + '</div>' + (txt('intro') ? '<div class="intro">' + esc(txt('intro')) + '</div>' : '') + (showDay() ? schedule() : '');
+  var parts = [];
+  D.groups.forEach(function (g) { if (g.pass.length) parts.push([g, 'pass', sorted(g.pass)]); });
+  if ($('oWait').checked) D.groups.forEach(function (g) { if (g.wait.length) parts.push([g, 'wait', sorted(g.wait)]); });
+  parts.forEach(function (x) {
+    var g = x[0], kind = x[1], L = x[2], from = 0, cont = false;
+    while (from < L.length) {
+      // যতগুলো সারি এই পাতায় ধরে; একটাও না ধরলে নতুন পাতা
+      var tmp = document.createElement('div'); b.appendChild(tmp);
+      var lo = 0, hi = L.length - from, best = 0;
+      tmp.innerHTML = section(g, kind, L.slice(from), from, cont);
+      if (fits(b)) best = hi;
+      else {
+        while (lo < hi) { var mid = Math.ceil((lo + hi) / 2); tmp.innerHTML = section(g, kind, L.slice(from, from + mid), from, cont); if (fits(b)) lo = mid; else hi = mid - 1; }
+        best = lo;
+        // শিরোনাম আর দু-একটা সারি একা ঝুলে না থাকে
+        if (best < Math.min(4, L.length - from) && b.children.length > 1) best = 0;
+      }
+      if (!best && b.children.length === 1) best = 1;   // ফাঁকা পাতায় অন্তত একটা সারি
+      if (!best) { tmp.remove(); b = newPage(false); continue; }
+      tmp.innerHTML = section(g, kind, L.slice(from, from + best), from, cont);
+      from += best; cont = true;
+      if (from < L.length) b = newPage(false);
+    }
+  });
+  if (!parts.length) b.insertAdjacentHTML('beforeend', '<div class="note">কোনো শ্রেণি-বিষয়ের ফল এখনো চূড়ান্ত হয়নি।</div>');
+  var pages = document.querySelectorAll('.page');
+  pages.forEach(function (p, i) {
+    p.querySelector('.pn').textContent = 'পাতা ' + bn(i + 1) + ' / ' + bn(pages.length);
+    var bar = document.createElement('div'); bar.className = 'pbar';
+    bar.innerHTML = '<span>পাতা ' + bn(i + 1) + '</span><button>🖼️ এই পাতার JPG</button>';
+    bar.querySelector('button').onclick = function () { oneImage(i); };
+    p.parentNode.insertBefore(bar, p);
+  });
+}
+
+/* ---------- ছবি ও PDF ---------- */
+var prog = function (h) { $('prog').innerHTML = h; $('prog').classList.toggle('on', !!h); };
+var fname = function (n) { return 'Result-Teacher-Recruitment' + (n ? '-Page-' + String(n).padStart(2, '0') : ''); };
+function snap(page, scale) { return html2canvas(page, { scale: scale, backgroundColor: '#ffffff', useCORS: true, logging: false }); }
+function save(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+var toBlob = function (c) { return new Promise(function (r) { c.toBlob(r, 'image/jpeg', 0.92); }); };
+function lock(on) { ['zBtn', 'fBtn', 'pBtn'].forEach(function (k) { $(k).disabled = on; }); }
+async function oneImage(i) {
+  var pages = document.querySelectorAll('.page');
+  prog('পাতা ' + bn(i + 1) + '-এর ছবি তৈরি হচ্ছে…');
+  try { save(await toBlob(await snap(pages[i], 2)), fname(i + 1) + '.jpg'); prog(''); } catch (e) { prog('ছবি তৈরি হয়নি: ' + esc(e.message)); }
+}
+async function allImages() {
+  var pages = document.querySelectorAll('.page'); if (!pages.length) return;
+  lock(true);
+  try {
+    var zip = new JSZip();
+    for (var i = 0; i < pages.length; i++) { prog('ছবি তৈরি হচ্ছে: পাতা ' + bn(i + 1) + ' / ' + bn(pages.length)); zip.file(fname(i + 1) + '.jpg', await toBlob(await snap(pages[i], 2))); }
+    prog('ZIP বানানো হচ্ছে…');
+    save(await zip.generateAsync({ type: 'blob' }), fname(0) + '-JPG.zip');
+    prog('✔ ' + bn(pages.length) + 'টা পাতার JPG নেমেছে — ZIP খুলে ক্রম অনুযায়ী ফেসবুকে দিন।');
+  } catch (e) { prog('ছবি তৈরি হয়নি: ' + esc(e.message)); } finally { lock(false); }
+}
+async function toPdf() {
+  var pages = document.querySelectorAll('.page'); if (!pages.length) return;
+  lock(true);
+  try {
+    var doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    for (var i = 0; i < pages.length; i++) {
+      prog('PDF তৈরি হচ্ছে: পাতা ' + bn(i + 1) + ' / ' + bn(pages.length));
+      var c = await snap(pages[i], 2);
+      if (i) doc.addPage('a4', 'portrait');
+      doc.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    }
+    doc.save(fname(0) + '.pdf');
+    prog('✔ PDF নেমেছে (' + bn(pages.length) + ' পাতা)।');
+  } catch (e) { prog('PDF তৈরি হয়নি: ' + esc(e.message)); } finally { lock(false); }
+}
+
+/* ---------- শুরু ---------- */
+async function start() {
+  if (!localStorage.getItem('rc_auth')) { $('msg').innerHTML = 'আগে নিয়ন্ত্রণ প্যানেলে লগইন করুন, তারপর "ফলাফল" পাতা থেকে এই শিট খুলুন। <a href="../">প্যানেলে যান</a>'; return; }
+  try { D = await api('apiResultFb'); } catch (e) { $('msg').innerHTML = esc(e.message) + ' — <a href="../">প্যানেলে যান</a>'; return; }
+  var warn = [];
+  if (D.notFinal) warn.push('⚠️ ' + bn(D.notFinal) + 'টি শ্রেণি-বিষয়ের ফল এখনো চূড়ান্ত হয়নি — সেগুলো এই শিটে নেই।');
+  if (!D.trainFinal) warn.push(D.planned ? 'ℹ️ প্রশিক্ষণের দিন এখনো চূড়ান্ত হয়নি — "প্রশিক্ষণ" পাতার খসড়া বাঁটোয়ারা থেকে তারিখ বসেছে।' : 'ℹ️ প্রশিক্ষণের দিন বাঁটোয়ারা হয়নি — তারিখের ঘরে "পরে জানানো হবে" আসবে; না চাইলে উপরের "প্রশিক্ষণের তারিখ-সময়" বন্ধ করুন।');
+  $('msg').style.display = warn.length ? '' : 'none';
+  $('msg').innerHTML = warn.join('<br>');
+  Object.keys(KEYS).forEach(function (k) {
+    var el = $(KEYS[k]); el.value = txt(k);
+    el.oninput = function () { try { localStorage.setItem('rc_fb_' + k, el.value); } catch (e) {} clearTimeout(window._t); window._t = setTimeout(draw, 300); };
+  });
+  $('eReset').onclick = function () { Object.keys(KEYS).forEach(function (k) { try { localStorage.removeItem('rc_fb_' + k); } catch (e) {} $(KEYS[k]).value = DEF[k]; }); draw(); };
+  ['oWait', 'oDay', 'oRank'].forEach(function (k) { $(k).onchange = draw; });
+  $('zBtn').onclick = allImages; $('fBtn').onclick = toPdf; $('pBtn').onclick = function () { window.print(); };
+  try { await document.fonts.ready; } catch (e) {}
+  draw();
+}
+start();
+</script>
+</body>
+</html>

@@ -3060,6 +3060,8 @@ function rsDraw() {
   if (canSec()) h += '<div class="card" id="rsPhCard"><h3>' + icon('sms') + 'SMS-এ ফল জানানো (MiMSMS)<span class="sp"></span>' + (RS.ph ? '<button class="btn sm ghost" onclick="rsPhLoad(this)">' + icon('renew') + 'হালনাগাদ</button>' : '') + '</h3><div id="rsPh">' + rsPhHtml() + '</div></div>';
   // ২ক) সবগুলোতে একই নিয়ম
   var A = RS.all;
+  h += '<div class="card"><h3>' + icon('share') + 'ফেসবুকের ফলাফল-শিট</h3><div class="tiny" style="margin-bottom:10px">চূড়ান্ত শ্রেণি-বিষয়ের উত্তীর্ণদের তালিকা (প্রশিক্ষণ/ডেমো ক্লাসের তারিখ-সময়সহ) A4 পাতায় সাজানো — প্রতিটা পাতা JPG বা পুরোটা PDF নামিয়ে ফেসবুকে দিন। নতুন শ্রেণি-বিষয় চূড়ান্ত হলে আবার খুললেই সেগুলোও আসবে।</div>' +
+    '<a class="btn pri" href="fb/" target="_blank" rel="noopener">📰 ফলাফল-শিট খুলুন (JPG / PDF)</a></div>';
   h += '<div class="card"><h3>' + icon('grid') + 'সবগুলোতে একই নিয়ম</h3><div class="tabs">' + [['cut', 'কাটমার্ক'], ['top', 'উপর থেকে কতজন']].map(function (m) {
     return '<button class="' + (A.mode === m[0] ? 'on' : '') + '" onclick="RS.all.mode=\'' + m[0] + '\';rsDraw()">' + m[1] + '</button>'; }).join('') + '</div>' +
     '<div class="grid g3" style="align-items:end"><div class="fld"><label>' + (A.mode === 'cut' ? 'উত্তীর্ণ: অন্তত কত নম্বর' : 'উত্তীর্ণ: উপর থেকে কতজন') + '</label><input class="in" id="raP" inputmode="decimal" value="' + esc(A.pass) + '" oninput="RS.all.pass=enNum(this.value)"></div>' +
