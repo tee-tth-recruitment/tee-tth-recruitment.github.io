@@ -3411,7 +3411,7 @@ function trLoad(btn) {
 }
 function trSet(st) {
   TR.st = st; TR.days = JSON.parse(JSON.stringify(st.days)); TR.plan = {};
-  st.subs.forEach(function (x) { if (x.plan && x.plan.length) TR.plan[x.id] = JSON.parse(JSON.stringify(x.plan)); });
+  st.subs.forEach(function (x) { if (x.plan && x.plan.length) TR.plan[x.id] = [{ d: x.plan[0].d, n: 0 }]; });   // এক শ্রেণি-বিষয় = এক দিন
   trDraw();
 }
 function trDayName(d) { return d ? N(ymdBn(d.date)) : ''; }
@@ -3453,25 +3453,22 @@ function trDraw() {
   }).join('') + '</div>';
   if (!st.subs.length) h += '<div class="empty">এখনো কোনো চূড়ান্ত উত্তীর্ণ প্রার্থী নেই।</div>';
   else {
-    h += '<div class="tw" style="margin-top:12px"><table class="t"><tr><th>শ্রেণি-বিষয়</th><th class="r">উত্তীর্ণ</th><th>দিন</th><th></th></tr>' + st.subs.map(function (x) {
+    h += '<div class="tw" style="margin-top:12px"><table class="t"><tr><th>শ্রেণি-বিষয়</th><th class="r">উত্তীর্ণ</th><th>দিন</th></tr>' + st.subs.map(function (x) {
       var parts = TR.plan[x.id] || [], opt = function (sel) { return '<option value="">— দিন বাছুন —</option>' + TR.days.map(function (d) { return '<option value="' + d.id + '"' + (sel === d.id ? ' selected' : '') + '>' + esc(trBnDay(d)) + '</option>'; }).join(''); };
       var cell = '<select class="sel" style="width:auto"' + (fin ? ' disabled' : '') + ' onchange="trPick(\'' + x.id + '\',0,this.value)">' + opt(parts[0] && parts[0].d) + '</select>';
-      if (parts.length > 1) cell += ' <span class="tiny">প্রথম</span> <input class="in" type="number" min="1" max="' + (x.n - 1) + '" style="width:80px;display:inline-block" value="' + (parts[0].n || '') + '"' + (fin ? ' disabled' : '') + ' onchange="TR.plan[\'' + x.id + '\'][0].n=+this.value;trDraw()"> <span class="tiny">জন, বাকিরা</span> ' +
-        '<select class="sel" style="width:auto"' + (fin ? ' disabled' : '') + ' onchange="trPick(\'' + x.id + '\',1,this.value)">' + opt(parts[1].d) + '</select>';
-      var act = fin ? '' : parts.length > 1 ? '<button class="btn sm ghost" onclick="TR.plan[\'' + x.id + '\'].length=1;trDraw()">ভাগ বাদ</button>' : (parts.length ? '<button class="btn sm ghost" onclick="trSplit(\'' + x.id + '\')">দুই দিনে ভাগ</button>' : '');
-      return '<tr><td><b>' + esc(x.cls) + '</b> — ' + esc(x.subject) + '</td><td class="r">' + N(x.n) + '</td><td>' + cell + '</td><td>' + act + '</td></tr>';
+      return '<tr><td><b>' + esc(x.cls) + '</b> — ' + esc(x.subject) + '</td><td class="r">' + N(x.n) + '</td><td>' + cell + '</td></tr>';
     }).join('') + '</table></div>';
     h += '<div class="btns" style="margin-top:12px">' + (fin ? '<button class="btn" onclick="trFinal(this,false)">' + icon('lock') + 'বাঁটোয়ারা খুলুন</button>' :
       '<button class="btn" onclick="trAuto()">' + icon('renew') + 'নিজে সাজাও</button><button class="btn" onclick="trSavePlan(this)">সেভ (খসড়া)</button><button class="btn ok" onclick="trFinal(this,true)">' + icon('check') + 'চূড়ান্ত করুন</button>') +
       '<span class="sp"></span><button class="btn sm" onclick="trPrint(this)">' + icon('dl') + 'দিন ধরে তালিকা ছাপা</button><button class="btn sm" onclick="trCsv(this)">' + icon('dl') + 'এক্সেল</button></div>' +
       '<div class="tiny" style="margin-top:8px">' + (fin ? 'চূড়ান্ত — প্রার্থীরা ফলাফলের পাতায় নিজের দিন দেখছেন। বদলাতে খুলুন (খুললে আবার চূড়ান্ত না করা পর্যন্ত পাতায় দিন দেখাবে না)।' :
-        'বড় পর্দায় শ্রেণি-বিষয়ের চিপ টেনে অন্য দিনে ফেলা যায়। দুই দিনে ভাগ করলে লিখিত পরীক্ষার মেধাক্রমে প্রথম জনেরা প্রথম দিনে যান।') + '</div>';
+        'একটা শ্রেণি-বিষয়ের সবাই সবসময় একই দিনে — দুই দিনে ভাগ হয় না। বড় পর্দায় শ্রেণি-বিষয়ের চিপ টেনে অন্য দিনে ফেলা যায়। "নিজে সাজাও" পুরো শ্রেণি-বিষয় ধরে সবচেয়ে খালি দিনে বসায়; কোনো দিন সর্বোচ্চের বেশি হলে লাল দেখায় — তখন হাতে সরান বা দিনের "সর্বোচ্চ" বাড়ান।') + '</div>';
   }
   h += '</div>';
   // ৩) দিন পাননি (চূড়ান্তের পরে উত্তীর্ণ হওয়া)
   if (fin && st.waiting.length) h += '<div class="card"><h3>' + icon('alert') + 'দিন দেওয়া হয়নি <span class="chip warn">' + N(st.waiting.length) + '</span></h3><div class="tiny" style="margin-bottom:8px">বাঁটোয়ারা চূড়ান্তের পরে উত্তীর্ণ হয়েছেন — প্রত্যেককে একটা দিন দিন।</div>' +
     '<div class="tw"><table class="t">' + st.waiting.map(function (w) {
-      return '<tr><td style="font-weight:800;color:var(--acc)">' + N(w.roll) + '</td><td>' + esc(w.name) + '<div class="tiny">' + esc(w.cs) + '</div></td><td><select class="sel" style="width:auto" id="tw' + w.roll + '">' + TR.days.map(function (d) { return '<option value="' + d.id + '">' + esc(trBnDay(d)) + '</option>'; }).join('') + '</select></td>' +
+      return '<tr><td style="font-weight:800;color:var(--acc)">' + N(w.roll) + '</td><td>' + esc(w.name) + '<div class="tiny">' + esc(w.cs) + '</div></td><td><select class="sel" style="width:auto" id="tw' + w.roll + '">' + TR.days.map(function (d) { var sd = TR.plan[w.sub] && TR.plan[w.sub][0].d; return '<option value="' + d.id + '"' + (sd === d.id ? ' selected' : '') + '>' + esc(trBnDay(d)) + (sd === d.id ? ' — এই শ্রেণি-বিষয়ের দিন' : '') + '</option>'; }).join('') + '</select></td>' +
         '<td><button class="btn sm ok" onclick="trSetDay(this,\'' + w.roll + '\')">বসান</button></td></tr>';
     }).join('') + '</table></div></div>';
   // ৪) ইমেইল (লেখা সংবেদনশীল)
@@ -3498,30 +3495,23 @@ function trPick(id, i, day) {
   else if (parts[i]) parts[i].d = day; else parts[i] = { d: day, n: 0 };
   trDraw();
 }
-function trSplit(id) {
-  var x = TR.st.subs.filter(function (s) { return s.id === id; })[0], p = TR.plan[id];
-  if (x.n < 2) return toast('একজন হলে ভাগ করা যায় না।');
-  var other = TR.days.filter(function (d) { return d.id !== p[0].d; })[0];
-  if (!other) return toast('আরেকটা দিন লাগবে।');
-  p[0].n = Math.ceil(x.n / 2); p[1] = { d: other.id, n: 0 }; trDraw();
-}
 function trDrop(ev, day) {
   ev.preventDefault();
   var id = ev.dataTransfer.getData('text'); if (!id || TR.st.final) return;
   TR.plan[id] = [{ d: day, n: 0 }]; trDraw();
 }
-// নিজে সাজাও: বড় শ্রেণি-বিষয় আগে, সবচেয়ে খালি দিনে; না আঁটলে দুই দিনে ভাগ
+// নিজে সাজাও: পুরো শ্রেণি-বিষয় ধরে (কখনো দুই দিনে ভাগ নয়) — বড়গুলো আগে, যে দিনে সবচেয়ে বেশি জায়গা খালি সেখানে
 function trAuto() {
+  if (!TR.days.length) return toast('আগে দিন যোগ করুন।');
   var load = {}; TR.days.forEach(function (d) { load[d.id] = 0; });
   var plan = {};
   TR.st.subs.slice().sort(function (a, b) { return b.n - a.n; }).forEach(function (x) {
-    var free = TR.days.map(function (d) { return { d: d, f: d.cap - load[d.id] }; }).sort(function (a, b) { return b.f - a.f || a.d.date.localeCompare(b.d.date); });
-    var best = free[0];
-    if (!best) return;
-    if (x.n <= best.f || !free[1] || best.f <= 0) { plan[x.id] = [{ d: best.d.id, n: 0 }]; load[best.d.id] += x.n; }
-    else { plan[x.id] = [{ d: best.d.id, n: best.f }, { d: free[1].d.id, n: 0 }]; load[best.d.id] += best.f; load[free[1].d.id] += x.n - best.f; }
+    var best = TR.days.slice().sort(function (a, b) { return (b.cap - load[b.id]) - (a.cap - load[a.id]) || a.date.localeCompare(b.date); })[0];
+    plan[x.id] = [{ d: best.id, n: 0 }]; load[best.id] += x.n;
   });
-  TR.plan = plan; trDraw(); toast('সাজানো হয়েছে — দেখে "সেভ" বা "চূড়ান্ত" করুন');
+  TR.plan = plan; trDraw();
+  var over = TR.days.filter(function (d) { return load[d.id] > d.cap; });
+  toast(over.length ? '⚠️ ' + N(over.length) + 'টি দিনে সর্বোচ্চের বেশি — লাল দিন থেকে কোনো শ্রেণি-বিষয় হাতে সরান, অথবা "সর্বোচ্চ" বাড়ান' : 'সাজানো হয়েছে — দেখে "সেভ" বা "চূড়ান্ত" করুন', 6000);
 }
 function trSavePlan(btn) { return busy(btn, callServer('apiTrainSavePlan', [TR.plan])).then(function (st) { trSet(st); toast('খসড়া সেভ হয়েছে'); }); }
 function trFinal(btn, on) {
