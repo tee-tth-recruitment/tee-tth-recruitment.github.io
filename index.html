@@ -3056,6 +3056,8 @@ function rsDraw() {
     '<div class="tiny" style="margin-bottom:10px">ছোট লিংক বসানো ও পোস্টার নামানো: <a href="#" onclick="go(\'links\');return false">লিংক ও QR</a> পাতা থেকে।</div>' +
     '<div class="btns"><button class="btn sm" onclick="copyText(resUrl())">' + icon('copy') + 'লিংক কপি</button><a class="btn sm" href="' + esc(resLong()) + '" target="_blank">' + icon('ext') + 'খুলে দেখুন</a></div>' +
     '<div class="tiny" style="margin-top:8px">প্রার্থী রোল ও আবেদনের মোবাইল নম্বর দিয়ে নিজের প্রবেশপত্র, ফল (নম্বর নয়) ও পরের সব খবর এক পাতায় দেখবেন। ফেসবুক পেজে এই লিংক দিন।</div></div></div></div>';
+  // ২খ) SMS-এ ফল জানানো (MiMSMS) — ইমেইলের দৈনিক সীমা ১০০-র কম, তাই
+  if (canSec()) h += '<div class="card" id="rsPhCard"><h3>' + icon('sms') + 'SMS-এ ফল জানানো (MiMSMS)<span class="sp"></span>' + (RS.ph ? '<button class="btn sm ghost" onclick="rsPhLoad(this)">' + icon('renew') + 'হালনাগাদ</button>' : '') + '</h3><div id="rsPh">' + rsPhHtml() + '</div></div>';
   // ২ক) সবগুলোতে একই নিয়ম
   var A = RS.all;
   h += '<div class="card"><h3>' + icon('grid') + 'সবগুলোতে একই নিয়ম</h3><div class="tabs">' + [['cut', 'কাটমার্ক'], ['top', 'উপর থেকে কতজন']].map(function (m) {
@@ -3075,7 +3077,7 @@ function rsDraw() {
     }).join('') + '</table></div><div class="tiny" style="margin-top:6px">সারিতে চাপলে নিচে সেই শ্রেণি-বিষয়ের মেধাক্রম ও নির্বাচন খুলবে।</div>' : '<div class="empty">কোনো অনুমোদিত প্রার্থী নেই।</div>') + '</div>';
   // ৪) বার্তা
   var T = d.text, M = d.mail;
-  $('rsBox').innerHTML = h; h = '';
+  $('rsBox').innerHTML = h; h = ''; rsPhBind();
   h += '<details class="card"><summary style="cursor:pointer;font-weight:700;font-size:16px">' + icon('sms') + ' ফলের বার্তা — পাতা ও ইমেইলের লেখা' + (M.on ? ' <span class="chip ok">ইমেইল চালু</span>' : ' <span class="chip">ইমেইল বন্ধ</span>') + '</summary><div style="margin-top:12px">' +
     '<div class="tiny" style="margin-bottom:10px">ঘর: {নাম} {রোল} {শ্রেণি} {বিষয়} {প্রশিক্ষণের তারিখ}। ফলাফলের পাতায় প্রার্থী এই লেখা দেখবেন।</div><div class="grid g2">' +
     fld('rtPass', 'উত্তীর্ণ — পাতার লেখা', T.pass, true) + fld('rtWait', 'অপেক্ষমাণ — পাতার লেখা', T.wait, true) +
@@ -3117,6 +3119,90 @@ function rsPub(btn, how) {
   confirmBox(how === 'off' ? 'প্রকাশ বন্ধ?' : 'ফল প্রকাশ?', msg, how === 'off' ? 'বন্ধ করুন' : 'হ্যাঁ').then(function (ok) {
     if (ok) busy(btn, callServer('apiResultPublish', [opt])).then(function (d) { RS.st = d; rsDraw(); toast(how === 'off' ? 'প্রকাশ বন্ধ' : d.published ? 'ফল প্রকাশিত' : 'প্রকাশের সময় ঠিক হয়েছে'); });
   });
+}
+
+/* ---------- SMS-এ ফল জানানো: উত্তীর্ণ/অপেক্ষমাণদের নম্বর একবারে কপি ---------- */
+var RS_SMS_DEF = {
+  pass: 'অভিনন্দন! শিক্ষক নিয়োগ পরীক্ষায় আপনি উত্তীর্ণ হয়েছেন। বিস্তারিত দেখুন: {লিংক} -টেকনিক',
+  wait: 'শিক্ষক নিয়োগ পরীক্ষায় আপনি অপেক্ষমাণ তালিকায় আছেন। বিস্তারিত দেখুন: {লিংক} -টেকনিক',
+  hold: 'আপনার খাতার মূল্যায়ন চলছে, ফল প্রক্রিয়াধীন। শীঘ্রই জানানো হবে: {লিংক} -টেকনিক'
+};
+RS.ph = null; RS.phR = 'pass'; RS.phF = 'mim'; RS.phSent = true; RS.phMail = false;
+function rsPhTpl(r) { try { return localStorage.getItem('rc_resSms_' + r) || RS_SMS_DEF[r]; } catch (e) { return RS_SMS_DEF[r]; } }
+function rsPhLoad(btn) {
+  var p = callServer('apiResultPhones');
+  (btn ? busy(btn, p) : p).then(function (d) { RS.ph = d; rsDraw(); }, function (e) { authFail(e); toast(e.message, 5000); });
+}
+function rsPhNum(m) { return String(m || '').replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/\D/g, ''); }
+// এখন যাঁদের নম্বর দেখানো হবে (একই নম্বর একবার)
+function rsPhPick() {
+  var seen = {}, out = [];
+  (RS.ph ? RS.ph.list : []).forEach(function (x) {
+    if (x.result !== RS.phR || (RS.phSent && x.sms) || (RS.phMail && x.mailed)) return;
+    var m = rsPhNum(x.mobile); if (!m || seen[m]) return; seen[m] = 1; out.push(Object.assign({ m: m }, x));
+  });
+  return out;
+}
+function rsPhText(L) {
+  if (RS.phF === 'line') return L.map(function (x) { return x.m; }).join('\n');
+  if (RS.phF === 'name') return L.map(function (x) { return x.name + ' — ' + x.m + ' (রোল ' + N(x.roll) + ' · ' + x.cls + ' ' + x.subject + ')'; }).join('\n');
+  return L.map(function (x) { return mim880(x.m); }).join(',');
+}
+function rsPhHtml() {
+  if (!RS.ph) return '<div class="tiny" style="margin-bottom:10px">যেসব শ্রেণি-বিষয়ের ফল চূড়ান্ত হয়েছে, সেগুলোর উত্তীর্ণ / অপেক্ষমাণ / প্রক্রিয়াধীন প্রার্থীদের মোবাইল নম্বর এক চাপে কপি — MiMSMS-এ বসিয়ে একই বার্তা সবাইকে পাঠানোর জন্য।</div>' +
+    '<button class="btn pri" onclick="rsPhLoad(this)">📱 নম্বরগুলো আনো</button>';
+  var all = RS.ph.list, cnt = function (r, f) { return all.filter(function (x) { return x.result === r && (!f || f(x)); }).length; };
+  var L = rsPhPick(), tpl = rsPhTpl(RS.phR), msg = tpl.replace(/\{লিংক\}/g, resUrl()), parts = smsParts(msg);
+  var h = '';
+  if (!RS.ph.published) h += '<div class="note warn" style="margin-bottom:10px">⚠️ ফল এখনো প্রকাশ হয়নি — SMS পেয়ে পাতায় গেলে প্রার্থী "এখনো প্রকাশ হয়নি" দেখবেন। প্রকাশের পরে পাঠান।</div>';
+  h += '<div class="tabs">' + [['pass', 'উত্তীর্ণ'], ['wait', 'অপেক্ষমাণ'], ['hold', 'প্রক্রিয়াধীন']].map(function (t) {
+    var n = cnt(t[0]), left = cnt(t[0], function (x) { return !x.sms; });
+    return '<button class="' + (RS.phR === t[0] ? 'on' : '') + '" onclick="RS.phR=\'' + t[0] + '\';rsPhDraw()">' + t[1] + ' ' + N(n) + (n && left < n ? ' · বাকি ' + N(left) : '') + '</button>';
+  }).join('') + '</div>' +
+    '<div class="btns" style="margin:4px 0 10px;gap:16px">' + sw('rsPhS', RS.phSent, ' যাঁদের SMS দেওয়া হয়ে গেছে, বাদ') + sw('rsPhM', RS.phMail, ' যাঁরা ফলের ইমেইল পেয়েছেন, বাদ (' + N(cnt(RS.phR, function (x) { return x.mailed; })) + ' জন)') + '</div>' +
+    '<div class="tabs">' + [['mim', 'MiMSMS (৮৮০১…, কমা দিয়ে)'], ['line', 'প্রতি লাইনে একটা'], ['name', 'নামসহ']].map(function (t) {
+      return '<button class="' + (RS.phF === t[0] ? 'on' : '') + '" onclick="RS.phF=\'' + t[0] + '\';rsPhDraw()">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="tiny" style="margin-bottom:6px"><b>' + N(L.length) + 'টি নম্বর</b> (একই নম্বর একবার)</div>' +
+    '<textarea class="in" id="rsPhTx" rows="5" readonly style="font-family:monospace;font-size:13px">' + esc(rsPhText(L)) + '</textarea>' +
+    '<div class="btns" style="margin:8px 0 14px"><button class="btn pri"' + (L.length ? '' : ' disabled') + ' onclick="copyText($(\'rsPhTx\').value)">📋 ' + N(L.length) + 'টি নম্বর কপি</button>' +
+    '<button class="btn ok"' + (L.length ? '' : ' disabled') + ' onclick="rsPhMark(this,true)">✔ এই ' + N(L.length) + ' জনকে SMS দেওয়া হয়েছে</button></div>' +
+    '<div class="fld"><label>বার্তা (সবাইকে একই) — {লিংক} = প্রার্থীর পাতার লিংক</label><textarea class="in" id="rsPhT" rows="3" oninput="rsPhTplSet(this.value)">' + esc(tpl) + '</textarea></div>' +
+    '<div class="note" id="rsPhP" style="white-space:pre-wrap;word-break:break-all;line-height:1.6;margin-top:6px">' + rsPhPrev(msg) + '</div>' +
+    '<div class="btns" style="margin-top:8px"><button class="btn" onclick="copyText($(\'rsPhP\').getAttribute(\'data-m\'))">📋 বার্তা কপি</button>' +
+    '<button class="btn gold"' + (L.length ? '' : ' disabled') + ' onclick="rsPhCsv()">' + icon('dl') + 'এক্সেল: প্রত্যেকের নিজের লিংকসহ</button>' +
+    '<button class="btn sm ghost" onclick="try{localStorage.removeItem(\'rc_resSms_\'+RS.phR)}catch(e){};rsPhDraw()">শুরুর লেখায় ফেরো</button></div>' +
+    '<div class="tiny" style="margin-top:8px">কপি করে MiMSMS-এ নম্বর ও বার্তা বসিয়ে পাঠানোর পর "✔ SMS দেওয়া হয়েছে" চাপুন — পরে নতুন শ্রেণি-বিষয় চূড়ান্ত হলে শুধু বাকিদের নম্বর আসবে। এক্সেলে প্রত্যেকের বার্তায় নিজের পাতার লিংক থাকে (রোল-মোবাইল ছাড়াই খোলে); বার্তায় {নাম} {রোল} দিলে এক্সেলে সেগুলোও বসে।</div>';
+  return h;
+}
+function rsPhPrev(msg) { var p = smsParts(msg); return '<span data-x>' + esc(msg) + '</span>\n<span class="tiny">' + N(msg.length) + ' অক্ষর · প্রতিজনে ' + N(p) + 'টা SMS-এর সমান' + (p > 2 ? ' — লেখা ছোট করলে খরচ কমবে' : '') + (/\{(নাম|রোল)\}/.test(msg) ? ' · {নাম}/{রোল} শুধু এক্সেলে বসে' : '') + '</span>'; }
+function rsPhTplSet(v) {
+  try { localStorage.setItem('rc_resSms_' + RS.phR, v); } catch (e) {}
+  var msg = v.replace(/\{লিংক\}/g, resUrl()), el = $('rsPhP'); if (el) { el.innerHTML = rsPhPrev(msg); el.setAttribute('data-m', msg); }
+}
+function rsPhDraw() {
+  var el = $('rsPh'); if (!el) return;
+  el.innerHTML = rsPhHtml(); rsPhBind();
+}
+function rsPhBind() {
+  var s1 = $('rsPhS'), s2 = $('rsPhM');
+  if (s1) s1.onchange = function () { RS.phSent = this.checked; rsPhDraw(); };
+  if (s2) s2.onchange = function () { RS.phMail = this.checked; rsPhDraw(); };
+  var p = $('rsPhP'); if (p) p.setAttribute('data-m', rsPhTpl(RS.phR).replace(/\{লিংক\}/g, resUrl()));
+}
+function rsPhMark(btn, on) {
+  var L = rsPhPick(); if (!L.length) return;
+  confirmBox('SMS দেওয়া হয়েছে?', 'এই ' + N(L.length) + ' জনের পাশে "SMS দেওয়া হয়েছে" চিহ্ন পড়বে — পরের বার তাঁদের নম্বর আর আসবে না (চাইলে "যাঁদের SMS দেওয়া হয়ে গেছে, বাদ" বন্ধ করে আবার দেখা যায়)।', 'হ্যাঁ, দেওয়া হয়েছে').then(function (ok) {
+    if (ok) busy(btn, callServer('apiResultSmsMark', [L.map(function (x) { return x.roll; }), true])).then(function (d) { RS.ph = d; rsPhDraw(); toast('চিহ্ন পড়েছে'); });
+  });
+}
+function rsPhCsv() {
+  var L = rsPhPick(), t = rsPhTpl(RS.phR);
+  var csv = [['মোবাইল', 'বার্তা']].concat(L.map(function (x) {
+    return [mim880(x.m), t.replace(/\{লিংক\}/g, x.link || resUrl()).replace(/\{নাম\}/g, x.name).replace(/\{রোল\}/g, N(x.roll)).replace(/\{শ্রেণি\}/g, x.cls).replace(/\{বিষয়\}/g, x.subject)];
+  })).map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'result-sms-' + RS.phR + '-' + L.length + '-jon.csv'; a.click();
+  toast('এক্সেল নেমেছে — MiMSMS-এ এক্সেল দিয়ে পাঠানোর জায়গায় তুলুন', 6000);
 }
 
 /* ---------- একটা শ্রেণি-বিষয়: নিয়ম, মেধাক্রম, চূড়ান্ত ---------- */
