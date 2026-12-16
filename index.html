@@ -3445,6 +3445,7 @@ function trLoad(btn) {
 }
 function trSet(st) {
   TR.fam = JSON.parse(JSON.stringify(st.fam || {}));
+  TR.ph = null;
   TR.st = st; TR.days = JSON.parse(JSON.stringify(st.days)); TR.plan = {};
   st.subs.forEach(function (x) { if (x.plan && x.plan.length) TR.plan[x.id] = [{ d: x.plan[0].d, n: 0 }]; });   // এক শ্রেণি-বিষয় = এক দিন
   trDraw();
@@ -3518,6 +3519,8 @@ function trDraw() {
         'একটা শ্রেণি-বিষয়ের সবাই সবসময় একই দিনে — দুই দিনে ভাগ হয় না। "নিজে সাজাও" একই ধরনের বিষয় (যেমন সব শ্রেণির গণিত ও উচ্চতর গণিত) একসাথে একই দিনে বসায়, আর সবচেয়ে কম প্রার্থীর দিনটা শুক্রবারে রাখে — ধরন নাম দেখে নিজে বসে, "ধরন" ঘরে বদলানো যায় (একই নাম দিলে একসাথে যায়)। বড় পর্দায় শ্রেণি-বিষয়ের চিপ টেনে অন্য দিনে ফেলা যায়; কোনো দিন সর্বোচ্চের বেশি হলে লাল দেখায় — তখন হাতে সরান বা দিনের "সর্বোচ্চ" বাড়ান।') + '</div>';
   }
   h += '</div>';
+  // ২খ) দিন ধরে নম্বর — আগের দিন MiMSMS-এ মনে করানোর বার্তা
+  if (st.subs.length) h += '<div class="card"><h3>' + icon('sms') + 'দিন ধরে নম্বর — মনে করানোর SMS (MiMSMS)<span class="sp"></span>' + (TR.ph && fin ? '<button class="btn sm ghost" onclick="trPhLoad(this)">' + icon('renew') + 'হালনাগাদ</button>' : '') + '</h3><div id="trPh">' + trPhHtml() + '</div></div>';
   // ৩) দিন পাননি (চূড়ান্তের পরে উত্তীর্ণ হওয়া)
   if (fin && st.waiting.length) h += '<div class="card"><h3>' + icon('alert') + 'দিন দেওয়া হয়নি <span class="chip warn">' + N(st.waiting.length) + '</span></h3><div class="tiny" style="margin-bottom:8px">বাঁটোয়ারা চূড়ান্তের পরে উত্তীর্ণ হয়েছেন — প্রত্যেককে একটা দিন দিন।</div>' +
     '<div class="tw"><table class="t">' + st.waiting.map(function (w) {
@@ -3535,7 +3538,103 @@ function trDraw() {
     '<div style="margin:12px 0 8px">' + sw('tmROn', M.remindOn, ' আগের দিন সকাল ৯টার পর মনে করানোর ইমেইল') + '</div>' +
     fld('tmRS', 'মনে করানোর বিষয়', M.remindSubject) + fld('tmR', 'মনে করানোর ইমেইল', M.remind, true) +
     '<button class="btn pri" style="margin-top:10px" onclick="trSaveMail(this)">সেভ</button></div></details>';
-  $('trBox').innerHTML = h;
+  $('trBox').innerHTML = h; trPhBind();
+}
+
+/* ---------- দিন ধরে নম্বর: আগের দিন MiMSMS-এ মনে করানোর বার্তা ---------- */
+var TR_SMS_DEF = 'শিক্ষক নিয়োগ: {কবে} {দিন}, {শুরু} আপনার প্রশিক্ষণ ও ডেমো ক্লাস। দেখুন: {লিংক} -টেকনিক';
+TR.ph = null; TR.phD = ''; TR.phF = 'mim'; TR.phSent = true; TR.phMail = false;
+function trPhTpl() { try { return localStorage.getItem('rc_trSms') || TR_SMS_DEF; } catch (e) { return TR_SMS_DEF; } }
+function trPhLoad(btn) {
+  busy(btn, callServer('apiTrainPhones')).then(trPhSet, function () {});
+}
+function trPhSet(d) {
+  TR.ph = d;
+  if (!trPhDay()) {   // শুরুতে: পরের দিন (আগামীকাল বা তার পরে), না থাকলে আজ, না থাকলে শেষ দিন
+    var L = d.days.filter(function (x) { return x.list.length; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var nx = L.filter(function (x) { return x.date > d.today; })[0] || L.filter(function (x) { return x.date === d.today; })[0] || L[L.length - 1];
+    TR.phD = nx ? nx.id : '';
+  }
+  trPhDraw();
+}
+function trPhDay() { return TR.ph && TR.ph.days.filter(function (x) { return x.id === TR.phD && x.list.length; })[0]; }
+function trPhWhen(d) {
+  var n = Math.round((new Date(d.date + 'T00:00:00Z') - new Date(TR.ph.today + 'T00:00:00Z')) / 864e5);
+  return n === 1 ? 'আগামীকাল' : n === 0 ? 'আজ' : n < 0 ? 'শেষ' : '';
+}
+function trPhLeft(d) { return d.list.filter(function (x) { return !(TR.phSent && x.sms) && !(TR.phMail && x.mailed); }); }
+function trPhOk(m) { return /^8801[3-9]\d{8}$/.test(mim880(rsPhNum(m))); }
+// একই নম্বর একবার; ভুল নম্বর বাদ
+function trPhPick(d) {
+  var seen = {}, out = [];
+  trPhLeft(d).forEach(function (x) { var m = mim880(rsPhNum(x.mobile)); if (!trPhOk(m) || seen[m]) return; seen[m] = 1; out.push(Object.assign({ m: m }, x)); });
+  return out;
+}
+function trPhText(L) {
+  if (TR.phF === 'line') return L.map(function (x) { return x.m.slice(2); }).join('\n');
+  if (TR.phF === 'name') return L.map(function (x) { return x.name + ' — ' + x.m.slice(2) + ' (রোল ' + N(x.roll) + ' · ' + x.cls + ' ' + x.subject + ')'; }).join('\n');
+  return L.map(function (x) { return x.m; }).join(',');
+}
+function trPhShort(d) { var p = d.date.split('-'); return ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহস্পতি', 'শুক্র', 'শনি'][new Date(d.date + 'T00:00:00').getDay()] + 'বার ' + N(p[2] + '/' + p[1]); }   // ছোট: "বৃহস্পতিবার ১৭/১২"
+function trPhFill(t, d, x) {
+  var w = trPhWhen(d);
+  t = t.replace(/\{কবে\} ?/g, w && w !== 'শেষ' ? w + ' ' : '').replace(/\{দিন\}/g, trPhShort(d)).replace(/\{তারিখ\}/g, d.text).replace(/\{সময়\}/g, d.time).replace(/\{শুরু\}/g, d.start.replace(/টা$/, 'টায়')).replace(/\{স্থান\}/g, d.venue);
+  if (x) t = t.replace(/\{নাম\}/g, x.name).replace(/\{রোল\}/g, N(x.roll)).replace(/\{শ্রেণি\}/g, x.cls).replace(/\{বিষয়\}/g, x.subject);
+  return t.replace(/\{লিংক\}/g, (x && x.link) || resUrl());
+}
+function trPhHtml() {
+  if (!TR.st.final) return '<div class="tiny">আগে ওপরে বাঁটোয়ারা চূড়ান্ত করুন — তখন কোন দিনে কারা, সেই নম্বরগুলো এখানে আসবে।</div>';
+  if (!TR.ph) return '<div class="tiny" style="margin-bottom:10px">দিন বাছলে সেদিনের সবার মোবাইল নম্বর এক চাপে কপি — আগের দিন MiMSMS-এ বসিয়ে মনে করানোর বার্তা পাঠানোর জন্য।</div><button class="btn pri" onclick="trPhLoad(this)">📱 দিন ধরে নম্বর আনো</button>';
+  var d = trPhDay(); if (!d) return '<div class="empty">কোনো দিনে এখনো কেউ বসানো নেই।</div>';
+  var L = trPhPick(d), left = trPhLeft(d), bad = left.filter(function (x) { return !trPhOk(x.mobile); }), dup = left.length - bad.length - L.length, done = d.list.filter(function (x) { return x.sms; }).length;
+  var tpl = trPhTpl(), w = trPhWhen(d), h = '';
+  h += '<div class="tabs">' + TR.ph.days.filter(function (x) { return x.list.length; }).map(function (x) {
+    var ds = x.list.filter(function (p) { return p.sms; }).length, wn = trPhWhen(x);
+    return '<button class="' + (x.id === d.id ? 'on' : '') + '" onclick="TR.phD=\'' + x.id + '\';trPhDraw()">' + (wn ? wn + ' · ' : '') + esc(trBnDay(x)) + ' — ' + N(x.list.length) + ' জন' + (ds === x.list.length ? ' ✔' : ds ? ' · বাকি ' + N(x.list.length - ds) : '') + '</button>';
+  }).join('') + '</div>';
+  h += '<div class="tiny" style="margin:2px 0 8px">' + esc(d.text) + ' · ' + esc(d.time) + (d.venue ? ' · ' + esc(d.venue) : '') + (done ? ' · SMS দেওয়া হয়েছে <b>' + N(done) + '</b> জনকে' : '') + '</div>';
+  if (w === 'শেষ') h += '<div class="note warn" style="margin-bottom:10px">⚠️ এই দিনটা পার হয়ে গেছে।</div>';
+  if (TR.ph.noDay) h += '<div class="note warn" style="margin-bottom:10px">⚠️ ' + N(TR.ph.noDay) + ' জন উত্তীর্ণের দিন দেওয়া হয়নি — তাঁরা কোনো দিনের তালিকায় নেই। নিচের "দিন দেওয়া হয়নি" থেকে দিন বসান।</div>';
+  if (bad.length) h += '<div class="note warn" style="margin-bottom:10px">⚠️ নম্বর ঠিক নেই, তাই তালিকায় নেই: ' + bad.map(function (x) { return esc(x.name) + ' (রোল ' + N(x.roll) + ', ' + esc(x.mobile || 'ফাঁকা') + ')'; }).join('; ') + '</div>';
+  h += '<div class="btns" style="margin:4px 0 10px;gap:16px">' + sw('trPhS', TR.phSent, ' যাঁদের SMS দেওয়া হয়ে গেছে, বাদ') + sw('trPhM', TR.phMail, ' যাঁরা মনে করানোর ইমেইল পেয়েছেন, বাদ (' + N(d.list.filter(function (x) { return x.mailed; }).length) + ' জন)') + '</div>' +
+    '<div class="tabs">' + [['mim', 'MiMSMS (৮৮০১…, কমা দিয়ে)'], ['line', 'প্রতি লাইনে একটা'], ['name', 'নামসহ']].map(function (t) {
+      return '<button class="' + (TR.phF === t[0] ? 'on' : '') + '" onclick="TR.phF=\'' + t[0] + '\';trPhDraw()">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="tiny" style="margin-bottom:6px"><b>' + N(L.length) + 'টি নম্বর</b>' + (dup ? ' (' + N(dup) + ' জনের নম্বর অন্যের সঙ্গে এক, একবারই এসেছে)' : '') + '</div>' +
+    '<textarea class="in" id="trPhTx" rows="5" readonly style="font-family:monospace;font-size:13px">' + esc(trPhText(L)) + '</textarea>' +
+    '<div class="btns" style="margin:8px 0 14px"><button class="btn pri"' + (L.length ? '' : ' disabled') + ' onclick="copyText($(\'trPhTx\').value)">📋 ' + N(L.length) + 'টি নম্বর কপি</button>' +
+    '<button class="btn ok"' + (L.length ? '' : ' disabled') + ' onclick="trPhMark(this,true)">✔ এঁদের SMS দেওয়া হয়েছে</button>' +
+    (done ? '<button class="btn sm ghost" onclick="trPhMark(this,false)">এই দিনের চিহ্ন মুছুন</button>' : '') + '</div>' +
+    '<div class="fld"><label>বার্তা (সবাইকে একই) — {কবে} {দিন} {তারিখ} {শুরু} {সময়} {স্থান} {লিংক} নিজে বসে</label><textarea class="in" id="trPhT" rows="3" oninput="trPhTplSet(this.value)">' + esc(tpl) + '</textarea></div>' +
+    '<div class="note" id="trPhP" style="white-space:pre-wrap;word-break:break-word;line-height:1.6;margin-top:6px">' + rsPhPrev(trPhFill(tpl, d)) + '</div>' +
+    '<div class="btns" style="margin-top:8px"><button class="btn" onclick="copyText($(\'trPhP\').getAttribute(\'data-m\'))">📋 বার্তা কপি</button>' +
+    '<button class="btn gold"' + (L.length ? '' : ' disabled') + ' onclick="trPhCsv()">' + icon('dl') + 'এক্সেল: নম্বর ও বার্তা</button>' +
+    '<button class="btn sm ghost" onclick="try{localStorage.removeItem(\'rc_trSms\')}catch(e){};trPhDraw()">শুরুর লেখায় ফেরো</button></div>' +
+    '<div class="tiny" style="margin-top:8px">{কবে} = আগামীকাল বা আজ (যেদিন কপি করছেন সেই হিসাবে)। MiMSMS-এ পাঠানোর পর "✔ এঁদের SMS দেওয়া হয়েছে" চাপুন — পরে কেউ এই দিনে যোগ হলে শুধু তাঁর নম্বর আসবে। দিনের তারিখ বা শুরুর সময় বদলালে চিহ্ন উঠে যায়, যাতে আবার জানানো যায়।</div>';
+  return h;
+}
+function trPhDraw() { var el = $('trPh'); if (!el) return; el.innerHTML = trPhHtml(); trPhBind(); }
+function trPhBind() {
+  var a = $('trPhS'), b = $('trPhM'), p = $('trPhP'), d = trPhDay();
+  if (a) a.onchange = function () { TR.phSent = this.checked; trPhDraw(); };
+  if (b) b.onchange = function () { TR.phMail = this.checked; trPhDraw(); };
+  if (p && d) p.setAttribute('data-m', trPhFill(trPhTpl(), d));
+}
+function trPhTplSet(v) {
+  try { localStorage.setItem('rc_trSms', v); } catch (e) {}
+  var d = trPhDay(), el = $('trPhP'); if (el && d) { var m = trPhFill(v, d); el.innerHTML = rsPhPrev(m); el.setAttribute('data-m', m); }
+}
+function trPhMark(btn, on) {
+  var d = trPhDay(); if (!d) return;
+  var L = on ? trPhLeft(d).filter(function (x) { return trPhOk(x.mobile); }) : d.list.filter(function (x) { return x.sms; }); if (!L.length) return;
+  confirmBox(on ? 'SMS দেওয়া হয়েছে?' : 'চিহ্ন মুছবেন?', esc(d.text) + '-এর ' + N(L.length) + ' জনের ' + (on ? 'পাশে "SMS দেওয়া হয়েছে" চিহ্ন পড়বে — পরের বার তাঁদের নম্বর আর আসবে না।' : '"SMS দেওয়া হয়েছে" চিহ্ন উঠে যাবে, সবার নম্বর আবার আসবে।'), on ? 'হ্যাঁ, দেওয়া হয়েছে' : 'মুছুন').then(function (ok) {
+    if (ok) busy(btn, callServer('apiTrainSmsMark', [d.id, L.map(function (x) { return x.roll; }), on])).then(function (r) { trPhSet(r); toast(on ? 'চিহ্ন পড়েছে' : 'চিহ্ন মোছা হয়েছে'); }, function () {});
+  });
+}
+function trPhCsv() {
+  var d = trPhDay(), L = trPhPick(d), t = trPhTpl();
+  var csv = [['মোবাইল', 'বার্তা']].concat(L.map(function (x) { return [x.m, trPhFill(t, d, x)]; })).map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'proshikkhon-sms-' + d.date + '-' + L.length + '-jon.csv'; a.click();
 }
 function trAddDay() {
   var last = TR.days[TR.days.length - 1], d = last ? new Date(new Date(last.date + 'T00:00:00Z').getTime() + 864e5).toISOString().slice(0, 10) : (S.boot.settings.trainingFrom || '');
