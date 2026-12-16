@@ -2382,11 +2382,13 @@ function seLock(btn, on) {
 }
 
 /* ---------- ছাপা ---------- */
-var SE_CSS = '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans Bengali",sans-serif;color:#1b2333;font-size:11pt}' +
-  '.pg{page-break-after:always}.pg:last-child{page-break-after:auto}h1{font-size:15pt;margin:0;color:#13265a}h2{font-size:12pt;margin:2mm 0 0;font-weight:600;color:#55607a}' +
+// পাতার ফাঁক @page-এ নয়, body-র padding-এ: Chrome-এর ছাপার জানালায় Margins "None" থাকলে @page-এর ফাঁক মুছে গিয়ে কিনারা কাটত।
+// box-decoration-break:clone → একাধিক পাতায় ভাঙলেও প্রতি পাতার ওপর-নিচে একই ফাঁক। শেষে ফাঁকা পাতা এড়াতে বিরতি .pg-এর আগে, পরে নয়।
+var SE_CSS = '@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;padding:12mm;-webkit-box-decoration-break:clone;box-decoration-break:clone;font-family:"Noto Sans Bengali",sans-serif;color:#1b2333;font-size:11pt}' +
+  '.pg+.pg{page-break-before:always}h1{font-size:15pt;margin:0;color:#13265a}h2{font-size:12pt;margin:2mm 0 0;font-weight:600;color:#55607a}' +
   '.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.2pt solid #13265a;padding-bottom:2mm;margin-bottom:3mm}.big{font-size:22pt;font-weight:800;color:#13265a;white-space:nowrap;text-align:right;padding-left:4mm}' +
   'table{width:100%;border-collapse:collapse}th,td{border:.5pt solid #9aa4bb;padding:1.6mm 2mm;text-align:left;vertical-align:middle}th{background:#eef2f9;font-size:10pt}' +
-  '.st{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.sk{border:.6pt dashed #9aa4bb;height:34.5mm;padding:3mm 4mm;display:flex;flex-direction:column;justify-content:center;text-align:center}' +
+  '.st{display:grid;grid-template-columns:repeat(3,1fr);gap:0}.sk{border:.6pt dashed #9aa4bb;height:34mm;padding:3mm 4mm;display:flex;flex-direction:column;justify-content:center;text-align:center}' +
   '.sk .r{font-size:24pt;font-weight:800;color:#13265a;letter-spacing:1pt;line-height:1.1}.sk .n{font-weight:700;font-size:11pt;margin-top:1mm}.sk .s{font-size:9pt;color:#55607a}' +
   '.rg{height:268mm;display:flex;flex-direction:column;align-items:center;text-align:center;border:2pt solid #13265a;border-radius:4mm;padding:10mm}' +
   '.rg .t1{font-size:15pt;font-weight:700;color:#13265a}.rg .t2{font-size:13pt;color:#55607a;margin-top:2mm}' +
@@ -3808,7 +3810,7 @@ function pnMemDel(i, k) { PN.panels[i].members.splice(k, 1); PN.dirty = true; pn
 /* ---------- ছাপা / ডাউনলোড: প্যানেলের তালিকা, মানদণ্ড, প্যানেলের নম্বরের কাগজ ---------- */
 function pnWin(title, body, land, extra) {
   var w = window.open('', '_blank'); if (!w) { toast('পপ-আপ চালু করুন'); return; }
-  var css = SE_CSS + (land ? '@page{size:A4 landscape;margin:10mm}' : '') +
+  var css = SE_CSS + (land ? '@page{size:A4 landscape}body{padding:10mm}' : '') +
     'thead{display:table-header-group}tr{page-break-inside:avoid}.meta{display:flex;flex-wrap:wrap;gap:2mm 8mm;margin:0 0 3mm;font-size:10.5pt}.meta b{color:#13265a}' +
     '.sig{display:flex;justify-content:space-between;gap:10mm;margin-top:10mm;font-size:10pt}.sig div{flex:1;border-top:.6pt solid #1b2333;padding-top:1.5mm;text-align:center}' +
     '.mk td{height:9mm}.mk th.c{text-align:center;font-size:8.5pt;line-height:1.25}.mk th.c small{display:block;font-weight:400;color:#55607a}.tot{background:#f6f8fc}' +
@@ -3913,8 +3915,8 @@ function pnSlipPrint() {
     '<tr class="tt"><td><b>মোট</b></td><td class="n"><b>' + N(tot) + '</b></td><td></td></tr></table>' +
     '<div class="fr sg">' + f('প্যানেল-সদস্যের নাম ও স্বাক্ষর:') + '</div></div>';
   var page = '<div class="pg sp" style="grid-template-columns:repeat(' + c + ',1fr);grid-template-rows:repeat(' + rw + ',1fr)">' + new Array(per + 1).join(one) + '</div>';
-  var css = '@page{size:A4;margin:7mm}body{font-size:' + fs + 'pt}' +
-    '.sp{display:grid;height:282mm;gap:0;page-break-after:always;overflow:hidden}.sp:last-child{page-break-after:auto}' +
+  var css = 'body{padding:7mm;font-size:' + fs + 'pt}' +
+    '.sp{display:grid;height:282mm;gap:0;overflow:hidden}' +
     '.sl{border:.7pt dashed #8a93a8;padding:2.4mm 3mm;display:flex;flex-direction:column;overflow:hidden;min-height:0}.sl>*{flex-shrink:0}' +
     '.st{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1pt solid #13265a;padding-bottom:.8mm}.st b{font-size:1.15em;color:#13265a}.st span{font-size:.85em;color:#55607a;font-weight:600}' +
     '.sx{font-size:.75em;color:#7a8399;margin:.4mm 0 .6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -4205,7 +4207,7 @@ function rpDraw() {
 }
 function rpPrint() {
   var d = RP.d, w = window.open('', '_blank'); if (!w) return toast('পপ-আপ চালু করুন');
-  var css = SE_CSS + '@page{size:A4 landscape;margin:10mm}th,td{font-size:9.5pt;padding:1.4mm 1.6mm}.r{text-align:right}';
+  var css = SE_CSS + '@page{size:A4 landscape}body{padding:10mm}th,td{font-size:9.5pt;padding:1.4mm 1.6mm}.r{text-align:right}';
   w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>প্রতিবেদন</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700;800&display=swap" rel="stylesheet"><style>' + css + '</style></head><body><div class="pg">' +
     '<div class="hd"><div><h1>' + esc(d.title) + ' — প্রতিবেদন</h1><h2>' + esc(d.orgNames) + ' · এখন: ' + esc(d.stage.now) + '</h2></div><div style="font-size:10pt">' + dtx(Date.now()) + '</div></div>' +
     '<table><tr><th>শ্রেণি-বিষয়</th>' + d.steps.map(function (k) { return '<th class="r">' + esc(k[1]) + '</th>'; }).join('') + '</tr>' +
