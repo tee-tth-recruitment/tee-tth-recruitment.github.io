@@ -3735,9 +3735,10 @@ function page_panel() {
   return '<div class="ph"><h2>প্যানেলের নম্বর</h2><span class="sp"></span><button class="btn sm" onclick="pnLoad(this)">' + icon('renew') + 'হালনাগাদ</button></div><div id="pnBox"><div class="loading"><span class="spin"></span></div></div>' +
     '<div id="pnOff"></div><div id="pnBoard"></div>';
 }
-function after_panel() { if (PN.adm) pnDraw(); pnLoad(); }
+function after_panel() { if (PN.adm) pnDraw(); if (PN.board) { pnBoardDraw(); pbGet().catch(function () {}); } pnLoad(); }
 function pnLoad(btn) {
   var p = callServer('apiPanelAdmin');
+  if (btn && PN.board) pbGet().catch(function () {});
   (btn ? busy(btn, p) : p).then(pnSet, function (e) { authFail(e); if (!btn && $('pnBox')) $('pnBox').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
 }
 function pnSet(a) {
@@ -3836,40 +3837,100 @@ function pnOffSave(btn, i) {
   busy(btn, callServer('apiPanelOfficeSave', [o.roll, o.members[i].name, sc, ''])).then(function (r) { PN.off = r; pnOffDraw(); toast('সেভ হয়েছে'); });
 }
 
-/* ---------- গড় ও মেধাক্রম ---------- */
+/* ---------- গড় ও মেধাক্রম — দিন/শ্রেণি-বিষয়/প্যানেল ধরে দেখা, ছাপা ও এক্সেল (তিনটাই একই ছাঁকনিতে) ---------- */
+var PB = { day: '', sub: '', pan: '', only: false, sep: false };
+function pbToday() { var d = new Date(); return N(pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear()); }
+function pbDay(b, k) { return k === '-' ? 'দিন ঠিক হয়নি' : N(b.days[k] || k); }
+// ছাঁকা তালিকা: প্রতিটা দিনের প্রতিটা শ্রেণি-বিষয় আলাদা দল, দিনের ক্রমে (মেধাক্রম পুরো শ্রেণি-বিষয়েরই থাকে)
+function pbList(skip) {
+  var b = PN.board, out = [], f = Object.assign({}, PB); if (skip) f[skip] = '';
+  b.groups.forEach(function (g, gi) {
+    if ((f.sub && g.id !== f.sub) || (f.pan && (g.panel || '-') !== f.pan)) return;
+    var by = {};
+    g.people.forEach(function (p) { var k = p.day || '-'; if (f.day && k !== f.day) return; if (f.only && p.avg == null) return; (by[k] = by[k] || []).push(p); });
+    Object.keys(by).forEach(function (k) { out.push({ g: g, gi: gi, day: k, people: by[k], got: by[k].filter(function (p) { return p.avg != null; }).length, done: by[k].filter(function (p) { return g.members.length && p.n === g.members.length; }).length }); });
+  });
+  var o = Object.keys(b.days).concat('-');
+  return out.sort(function (x, y) { return o.indexOf(x.day) - o.indexOf(y.day) || x.gi - y.gi; });
+}
+function pbSet(k, v) {
+  PB[k] = v;
+  if (k === 'day' || k === 'pan') { if (PB.sub && !pbList().length) PB.sub = ''; }   // অন্য দিনের বিষয় বাছা থাকলে খালি না দেখিয়ে সব বিষয়
+  pnBoardDraw();
+}
+function pbOpts(b) {
+  var cnt = function (L) { return L.reduce(function (s, x) { return s + x.people.length; }, 0); }, opt = function (v, cur, txt) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(txt) + '</option>'; };
+  var D = pbList('day'), days = [], seen = {}, subs = [], pans = [], today = pbToday();
+  D.concat(PB.day ? pbList() : []).forEach(function (x) { if (days.indexOf(x.day) === -1) days.push(x.day); });
+  if (PB.day && days.indexOf(PB.day) === -1) days.push(PB.day);
+  pbList('sub').forEach(function (x) { if (!seen[x.g.id]) { seen[x.g.id] = { g: x.g, n: 0 }; subs.push(seen[x.g.id]); } seen[x.g.id].n += x.people.length; });
+  subs.sort(function (x, y) { return b.groups.indexOf(x.g) - b.groups.indexOf(y.g); });
+  b.groups.forEach(function (g) { var p = g.panel || '-'; if (pans.indexOf(p) === -1) pans.push(p); });
+  var sel = function (k, lbl, inner) { return '<div class="fld"><label>' + lbl + '</label><select class="sel" onchange="pbSet(\'' + k + '\',this.value)">' + inner + '</select></div>'; };
+  return '<div class="grid g3">' +
+    sel('day', 'দিন', opt('', PB.day, 'সব দিন') + days.map(function (d) { return opt(d, PB.day, pbDay(b, d) + (pbDay(b, d).indexOf(today) === 0 ? ' (আজ)' : '') + ' · ' + N(cnt(D.filter(function (x) { return x.day === d; }))) + ' জন'); }).join('')) +
+    sel('sub', 'শ্রেণি-বিষয়', opt('', PB.sub, 'সব শ্রেণি-বিষয়') + subs.map(function (x) { return opt(x.g.id, PB.sub, x.g.cls + ' — ' + x.g.subject + ' · ' + N(x.n) + ' জন'); }).join('')) +
+    (pans.length > 1 ? sel('pan', 'প্যানেল', opt('', PB.pan, 'সব প্যানেল') + pans.map(function (p) { return opt(p, PB.pan, p === '-' ? 'প্যানেল নেই' : p); }).join('')) : '') + '</div>' +
+    '<div class="btns" style="margin:10px 0 4px;gap:8px 18px"><label class="tiny" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox"' + (PB.only ? ' checked' : '') + ' onchange="pbSet(\'only\',this.checked)"> শুধু যাঁদের নম্বর উঠেছে</label>' +
+    '<label class="tiny" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox"' + (PB.sep ? ' checked' : '') + ' onchange="PB.sep=this.checked"> ছাপায় প্রতিটা শ্রেণি-বিষয় আলাদা পাতায়</label></div>';
+}
 function pnBoardDraw() {
   var b = PN.board, h = '<div class="card"><h3>' + icon('award') + 'গড় নম্বর ও মেধাক্রম<span class="sp"></span><button class="btn sm" onclick="pnBoardLoad(this)">' + icon('renew') + (b ? 'হালনাগাদ' : 'দেখুন') + '</button>' +
-    (b ? '<button class="btn sm" onclick="pnPrint()">' + icon('dl') + 'ছাপা</button><button class="btn sm" onclick="pnCsv()">' + icon('dl') + 'এক্সেল</button>' : '') + '</h3>';
+    (b ? '<button class="btn sm" onclick="pnPrint()">' + icon('dl') + 'ছাপা / PDF</button><button class="btn sm" onclick="pnCsv(this)">' + icon('dl') + 'এক্সেল</button>' : '') + '</h3>';
   if (!b) h += '<div class="tiny">প্রতিটা শ্রেণি-বিষয়ে প্যানেলের সদস্যদের মোট নম্বরের গড়, আর সেই গড়ে মেধাক্রম। এটাই ছাত্রছাত্রীদের সাথে ডেমো ক্লাসের ক্রম।</div>';
   else if (!b.groups.length) h += '<div class="empty">কোনো চূড়ান্ত উত্তীর্ণ প্রার্থী নেই।</div>';
-  else h += b.groups.map(function (g) {
-    return '<h4 style="margin:16px 0 6px">' + esc(g.cls + ' — ' + g.subject) + ' <span class="chip">' + esc(g.panel || 'প্যানেল নেই') + '</span> <span class="chip ' + (g.done === g.people.length ? 'ok' : 'warn') + '">সব সদস্যের নম্বর: ' + N(g.done) + ' / ' + N(g.people.length) + '</span></h4>' +
-      '<div class="tw"><table class="t"><tr><th>মেধাক্রম</th><th>রোল</th><th>নাম</th><th>দিন</th>' + g.members.map(function (m) { return '<th class="r">' + esc(m) + '</th>'; }).join('') + '<th class="r">গড় (' + N(b.max) + ')</th></tr>' +
-      g.people.map(function (p) {
-        return '<tr><td>' + (p.rank ? '<b>' + N(p.rank) + '</b>' : '') + '</td><td style="font-weight:800;color:var(--acc)">' + N(p.roll) + '</td><td>' + esc(p.name) + '</td><td>' + esc(N(b.days[p.day] || '')) + '</td>' +
-          p.tots.map(function (t) { return '<td class="r">' + (t == null ? '<span class="tiny">—</span>' : N(t)) + '</td>'; }).join('') + '<td class="r"><b>' + (p.avg == null ? '—' : N(p.avg)) + '</b></td></tr>';
-      }).join('') + '</table></div>';
-  }).join('');
+  else {
+    var L = pbList(), tot = 0, got = 0; L.forEach(function (x) { tot += x.people.length; got += x.got; });
+    h += pbOpts(b) + '<div class="tiny">এখন বাছা আছে: <b>' + N(tot) + ' জন</b>, নম্বর উঠেছে ' + N(got) + ' জনের। ছাপা ও এক্সেলে ঠিক এঁরাই আসবেন, সবশেষ নম্বরসহ।</div>';
+    if (!L.length) h += '<div class="empty">এই বাছাইয়ে কেউ নেই।</div>';
+    h += L.map(function (x) {
+      var g = x.g;
+      return '<h4 style="margin:16px 0 6px">' + esc(g.cls + ' — ' + g.subject) + ' <span class="chip info">' + esc(pbDay(b, x.day)) + '</span> <span class="chip">' + esc(g.panel || 'প্যানেল নেই') + '</span> <span class="chip ' + (x.done === x.people.length ? 'ok' : 'warn') + '">সব সদস্যের নম্বর: ' + N(x.done) + ' / ' + N(x.people.length) + '</span></h4>' +
+        '<div class="tw"><table class="t"><tr><th>মেধাক্রম</th><th>রোল</th><th>নাম</th>' + g.members.map(function (m) { return '<th class="r">' + esc(m) + '</th>'; }).join('') + '<th class="r">গড় (' + N(b.max) + ')</th></tr>' +
+        x.people.map(function (p) {
+          return '<tr><td>' + (p.rank ? '<b>' + N(p.rank) + '</b>' : '') + '</td><td style="font-weight:800;color:var(--acc)">' + N(p.roll) + '</td><td>' + esc(p.name) + '</td>' +
+            p.tots.map(function (t) { return '<td class="r">' + (t == null ? '<span class="tiny">—</span>' : N(t)) + '</td>'; }).join('') + '<td class="r"><b>' + (p.avg == null ? '—' : N(p.avg)) + '</b></td></tr>';
+        }).join('') + '</table></div>';
+    }).join('');
+  }
   $('pnBoard').innerHTML = h + '</div>';
 }
-function pnBoardLoad(btn) { busy(btn, callServer('apiPanelBoard')).then(function (b) { PN.board = b; pnBoardDraw(); }); }
+function pbGet() { return callServer('apiPanelBoard').then(function (b) { PN.board = b; if ($('pnBoard')) pnBoardDraw(); return b; }); }
+function pnBoardLoad(btn) { busy(btn, pbGet()).catch(function () {}); }
+// ছাপা ও এক্সেলের আগে প্রতিবার সবশেষ নম্বর আনা — প্যানেল ফোন থেকে নম্বর দিতেই থাকেন
 function pnPrint() {
-  var b = PN.board, w = window.open('', '_blank'); if (!w) return toast('পপ-আপ চালু করুন');
-  var body = b.groups.map(function (g) {
-    return '<div class="pg"><div class="hd"><div><h1>' + esc(b.title) + ' — প্রশিক্ষণ ও ডেমো ক্লাসের মেধাক্রম</h1><h2>' + esc(g.cls + ' — ' + g.subject) + ' · ' + esc(g.panel) + ' · গড় ' + N(b.max) + '-এর মধ্যে</h2></div></div>' +
-      '<table><tr><th style="width:16mm">মেধাক্রম</th><th style="width:22mm">রোল</th><th>নাম</th>' + g.members.map(function (m) { return '<th style="width:20mm">' + esc(m) + '</th>'; }).join('') + '<th style="width:18mm">গড়</th></tr>' +
-      g.people.map(function (p) { return '<tr><td><b>' + N(p.rank || '') + '</b></td><td>' + N(p.roll) + '</td><td>' + esc(p.name) + '</td>' + p.tots.map(function (t) { return '<td style="text-align:center">' + (t == null ? '—' : N(t)) + '</td>'; }).join('') + '<td style="text-align:center"><b>' + (p.avg == null ? '—' : N(p.avg)) + '</b></td></tr>'; }).join('') +
-      '</table><div class="ft"><span>তৈরি: ' + dtx(Date.now()) + '</span><span>' + esc(b.orgNames) + '</span></div></div>';
-  }).join('');
-  w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>মেধাক্রম</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700;800&display=swap" rel="stylesheet"><style>' + SE_CSS + '</style></head><body>' + body +
-    '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
-  w.document.close();
+  if (!pbList().length) return toast('এই বাছাইয়ে কেউ নেই');
+  var w = window.open('', '_blank'); if (!w) return toast('পপ-আপ চালু করুন');
+  w.document.write('<p style="font:16px sans-serif;padding:24px">সবশেষ নম্বর আনা হচ্ছে…</p>');
+  pbGet().then(function (b) {
+    var L = pbList(); if (!L.length) { w.close(); return toast('এই বাছাইয়ে কেউ নেই'); }
+    var tbl = function (x) {
+      var g = x.g;
+      return '<table><thead><tr><th style="width:17mm">মেধাক্রম</th><th style="width:20mm">রোল</th><th>নাম</th>' + g.members.map(function (m) { return '<th style="width:' + Math.max(13, Math.min(22, 92 / g.members.length)) + 'mm;text-align:center">' + esc(m) + '</th>'; }).join('') + '<th style="width:16mm;text-align:center">গড়</th></tr></thead>' +
+        x.people.map(function (p) { return '<tr><td><b>' + N(p.rank || '') + '</b></td><td>' + N(p.roll) + '</td><td>' + esc(p.name) + '</td>' + p.tots.map(function (t) { return '<td style="text-align:center">' + (t == null ? '—' : N(t)) + '</td>'; }).join('') + '<td style="text-align:center"><b>' + (p.avg == null ? '—' : N(p.avg)) + '</b></td></tr>'; }).join('') + '</table>';
+    };
+    var pages = [];   // আলাদা পাতায়: একটা দল = এক পাতা; না হলে একটা দিন = এক কাগজ
+    L.forEach(function (x) { var l = pages[pages.length - 1]; if (!PB.sep && l && l[0].day === x.day) l.push(x); else pages.push([x]); });
+    var body = pages.map(function (G) {
+      return '<div class="pg">' + pnHead('প্যানেলের নম্বর ও মেধাক্রম · ' + esc(pbDay(b, G[0].day)) + ' · মোট নম্বর ' + N(b.max)) + G.map(function (x) {
+        return '<div class="gp"><h3>' + esc(x.g.cls + ' — ' + x.g.subject) + '<span> · ' + esc(x.g.panel || 'প্যানেল নেই') + ' · ' + N(x.people.length) + ' জন</span></h3>' + tbl(x) + '</div>';
+      }).join('') + pnFoot() + '</div>';
+    }).join('');
+    pnWin('প্যানেলের নম্বর', body, false, '.gp{margin-top:5mm}.gp h3{font-size:12pt;margin:0 0 1.5mm;color:#13265a;page-break-after:avoid}.gp h3 span{font-weight:400;font-size:10pt;color:#55607a}', w);
+  }, function (e) { w.close(); authFail(e); toast(e.message || String(e), 5000); });
 }
-function pnCsv() {
-  var b = PN.board, rows = [['শ্রেণি', 'বিষয়', 'প্যানেল', 'মেধাক্রম', 'রোল', 'নাম', 'দিন', 'সদস্যদের নম্বর', 'গড়']];
-  b.groups.forEach(function (g) { g.people.forEach(function (p) { rows.push([g.cls, g.subject, g.panel, p.rank || '', p.roll, p.name, b.days[p.day] || '', g.members.map(function (m, i) { return m + ': ' + (p.tots[i] == null ? '—' : p.tots[i]); }).join(' | '), p.avg == null ? '' : p.avg]); }); });
-  var csv = rows.map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
-  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = 'panel-medhakrom.csv'; a.click();
+function pnCsv(btn) {
+  busy(btn, pbGet()).then(function (b) {
+    var L = pbList(), mem = []; if (!L.length) return toast('এই বাছাইয়ে কেউ নেই');
+    L.forEach(function (x) { x.g.members.forEach(function (m) { if (mem.indexOf(m) === -1) mem.push(m); }); });
+    var rows = [['দিন', 'শ্রেণি', 'বিষয়', 'প্যানেল', 'মেধাক্রম', 'রোল', 'নাম'].concat(mem, ['গড় (' + b.max + ')'])];
+    L.forEach(function (x) { x.people.forEach(function (p) {
+      rows.push([x.day === '-' ? '' : pbDay(b, x.day), x.g.cls, x.g.subject, x.g.panel, p.rank || '', p.roll, p.name].concat(mem.map(function (m) { var i = x.g.members.indexOf(m); return i < 0 || p.tots[i] == null ? '' : p.tots[i]; }), [p.avg == null ? '' : p.avg]));
+    }); });
+    var one = PB.sub && L[0].g, name = ['প্যানেলের-নম্বর', PB.day ? pbDay(b, PB.day) : '', one ? one.cls + '-' + one.subject : '', PB.pan && PB.pan !== '-' ? PB.pan : ''].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '-');
+    var csv = rows.map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = name + '.csv'; a.click();
+  }, function () {});
 }
 
 /* ---------- সদস্য যোগ: নামের চিপ, Enter/কমায় যোগ, অন্য প্যানেলের নাম এক চাপে ---------- */
@@ -3907,13 +3968,14 @@ function pnMemKey(e, i) {
 function pnMemDel(i, k) { PN.panels[i].members.splice(k, 1); PN.dirty = true; pnDraw(); }
 
 /* ---------- ছাপা / ডাউনলোড: প্যানেলের তালিকা, মানদণ্ড, প্যানেলের নম্বরের কাগজ ---------- */
-function pnWin(title, body, land, extra) {
-  var w = window.open('', '_blank'); if (!w) { toast('পপ-আপ চালু করুন'); return; }
+function pnWin(title, body, land, extra, w) {   // w: আগে থেকে খোলা জানালা (তথ্য আনার অপেক্ষা থাকলে)
+  w = w || window.open('', '_blank'); if (!w) { toast('পপ-আপ চালু করুন'); return; }
   var css = SE_CSS + (land ? '@page{size:A4 landscape}body{padding:10mm}' : '') +
     'thead{display:table-header-group}tr{page-break-inside:avoid}.meta{display:flex;flex-wrap:wrap;gap:2mm 8mm;margin:0 0 3mm;font-size:10.5pt}.meta b{color:#13265a}' +
     '.sig{display:flex;justify-content:space-between;gap:10mm;margin-top:10mm;font-size:10pt}.sig div{flex:1;border-top:.6pt solid #1b2333;padding-top:1.5mm;text-align:center}' +
     '.mk td{height:9mm}.mk th.c{text-align:center;font-size:8.5pt;line-height:1.25}.mk th.c small{display:block;font-weight:400;color:#55607a}.tot{background:#f6f8fc}' +
     '.ft{display:flex;justify-content:space-between;font-size:8.5pt;color:#7a8399;margin-top:3mm}.ln{display:inline-block;min-width:60mm;border-bottom:.6pt solid #1b2333}' + (extra || '');
+  w.document.open();
   w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>' + esc(title) + '</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700;800&display=swap" rel="stylesheet"><style>' + css + '</style></head><body>' + body +
     '<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(function(){setTimeout(function(){window.print()},300)})<\/script></body></html>');
   w.document.close();
