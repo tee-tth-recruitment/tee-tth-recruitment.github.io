@@ -61,6 +61,9 @@ body{background:radial-gradient(900px 420px at 50% -8%,#1f3478 0%,rgba(11,18,38,
 .lcard input,.lcard select{background:#0b1430;border-color:#2f4280}
 .lcard input:focus,.lcard select:focus{outline:2px solid #c39a45;border-color:#c39a45}
 .fhint{font-size:12.5px;color:#8f9cc4;margin-top:6px}
+.dayb{margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(230,199,125,.1);border:1px solid rgba(230,199,125,.35);color:#f0dcae;font-size:14px;line-height:1.6}.dayb.warn{background:#4a3410;border-color:#fbbf24;color:#fde7b0}
+.lnk{display:block;background:none;border:0;padding:8px 0 0;color:#9db4f5;font:600 13.5px 'Noto Sans Bengali',sans-serif;text-decoration:underline;cursor:pointer;text-align:left}
+.off .btn{margin-top:8px;padding:10px;font-size:15px}
 
 .devlink{color:inherit;font-weight:700;text-decoration:none;border-bottom:1px dotted currentColor}.devlink:hover{opacity:.8}
 </style>
@@ -72,13 +75,14 @@ body{background:radial-gradient(900px 420px at 50% -8%,#1f3478 0%,rgba(11,18,38,
     <div class="brand"><div class="lgs"><img src="../assets/tee-logo.png" alt=""><img src="../assets/tth-logo.png" alt=""></div><div class="eb">শিক্ষক-শিক্ষিকা নিয়োগ ২০২৭</div><h1>প্রশিক্ষণ ও ডেমো ক্লাস নিরীক্ষণ প্যানেল</h1><p>টেকনিক ইজি এডুকেশন ও টেকনিক টিচিং হোম · শুধু প্যানেলের সদস্যদের জন্য</p></div>
     <div class="lcard">
       <div id="lStep1"><h2>প্যানেল-কোড দিয়ে প্রবেশ করুন</h2><input id="lCode" inputmode="numeric" maxlength="6" placeholder="৬ অঙ্কের প্যানেল-কোডটি লিখুন" style="margin-top:10px"><div class="fhint">না জানলে কর্তৃপক্ষকে অবহিত করুন।</div><button class="btn" id="lNext">এগিয়ে যান</button></div>
-      <div id="lStep2" class="hide"><h2>আপনার প্যানেল ও নাম বাছুন</h2><label>আপনার প্যানেল</label><select id="lPanel"></select><label>আপনার নাম</label><select id="lMember"></select><button class="btn" id="lGo">প্রবেশ করুন</button></div>
+      <div id="lStep2" class="hide"><h2>আপনার প্যানেল ও নাম বাছুন</h2><div class="dayb" id="lDay"></div><label>আপনার প্যানেল</label><select id="lPanel"></select><div class="fhint" id="lSubs"></div><button class="lnk hide" id="lOther"></button><label>আপনার নাম</label><select id="lMember"></select><button class="btn" id="lGo">প্রবেশ করুন</button></div>
       <div class="err" id="lErr"></div>
     </div>
   </div>
   <div id="vList" class="hide">
     <div class="top"><span id="who"></span><span class="sp"></span><button id="out">বের হোন</button></div>
     <div id="offNote" class="off hide">⏸ নম্বর দেওয়া এখন বন্ধ — অফিস চালু করলে সেভ হবে।</div>
+    <div id="dayNote" class="off hide"></div>
     <div class="row2"><input id="qRoll" inputmode="numeric" maxlength="6" placeholder="রোল লিখুন"><button class="btn ghost" id="qGo">খুলুন</button></div>
     <button class="btn" id="camBtn">📷 প্রবেশপত্রের QR স্ক্যান</button>
     <div id="camBox" class="hide"><div class="cam"><video id="vid" playsinline muted></video><div class="frame"></div></div><button class="btn ghost" id="camStop">ক্যামেরা বন্ধ</button></div>
@@ -119,29 +123,65 @@ function expired() { ls('data', null); D = null; stopCam(); $('lStep1').classLis
 $('lNext').onclick = function () {
   var b = this; b.disabled = true; $('lErr').textContent = '';
   call('apiPanelStart', [en($('lCode').value)]).then(function (r) {
-    CHOOSE = r.choose;
+    CHOOSE = r.choose; CH = { today: r.today || '', dayText: r.dayText || {} };
     if (!CHOOSE.length) throw new Error('অফিস এখনো কোনো প্যানেল বানায়নি।');
-    $('lPanel').innerHTML = CHOOSE.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('');
-    $('lPanel').onchange = members; members();
+    $('lPanel').onchange = members; panelOpts(false);
     $('lStep1').classList.add('hide'); $('lStep2').classList.remove('hide');
   }).catch(function (e) { $('lErr').textContent = e.message; }).then(function () { b.disabled = false; });
 };
+// আজকের প্যানেলই শুধু দেখায়; অন্য দিনেরগুলো (দেরিতে নম্বর দেওয়ার জন্য) বোতাম চাপলে, দিন ধরে ভাগ করা
+var CH = { today: '', dayText: {} };
+function dText(d) { return CH.dayText[d] || N(d); }
+function panelOpts(all) {
+  var opt = function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; };
+  var isToday = function (p) { return (p.dates || []).indexOf(CH.today) !== -1; };
+  var T = CHOOSE.filter(isToday), dated = CHOOSE.some(function (p) { return (p.dates || []).length; }), h = '', note = '', warn = false;
+  if (!dated) { h = CHOOSE.map(opt).join(''); }   // দিন ঠিক হয়নি — সব একসাথে
+  else if (T.length && !all) { h = T.map(opt).join(''); note = '📅 আজ <b>' + esc(dText(CH.today)) + '</b> — শুধু আজকের প্যানেলগুলো দেখাচ্ছে।'; }
+  else {
+    var G = {}, K = [];
+    CHOOSE.forEach(function (p) { if (all && T.length && isToday(p)) return; var k = (p.dates || []).join('|'); if (!G[k]) { G[k] = []; K.push(k); } G[k].push(p); });
+    K.sort(function (a, b) { return !a ? 1 : !b ? -1 : a < b ? -1 : 1; });
+    h = K.map(function (k) { return '<optgroup label="' + esc(k ? k.split('|').map(dText).join(', ') : 'এখনো কোনো বিষয় দেওয়া হয়নি') + '">' + G[k].map(opt).join('') + '</optgroup>'; }).join('');
+    warn = true; note = T.length ? '⚠️ এগুলো <b>অন্য দিনের</b> প্যানেল — শুধু ওই দিনের বাকি নম্বর দিতে এখান থেকে ঢুকুন।' : 'আজ কোনো প্যানেলের ডেমো ক্লাস নেই। কোন দিনের নম্বর দেবেন, দেখে বাছুন।';
+  }
+  $('lPanel').innerHTML = '<option value="">— প্যানেল বাছুন —</option>' + h;
+  $('lDay').innerHTML = note; $('lDay').classList.toggle('hide', !note); $('lDay').classList.toggle('warn', warn);
+  var o = $('lOther'), more = dated && T.length && T.length < CHOOSE.length;
+  o.classList.toggle('hide', !more); o.textContent = all ? '← আজকের প্যানেলে ফিরুন' : 'অন্য দিনের প্যানেলে নম্বর দেবেন?'; o.onclick = function () { panelOpts(!all); };
+  members();
+}
 function members() {
-  var p = CHOOSE.filter(function (x) { return x.id === $('lPanel').value; })[0] || { members: [] };
-  $('lMember').innerHTML = p.members.length ? p.members.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') : '<option value="">এই প্যানেলে সদস্যের নাম দেওয়া হয়নি</option>';
+  var p = CHOOSE.filter(function (x) { return x.id === $('lPanel').value; })[0];
+  $('lSubs').textContent = p && p.subs && p.subs.length ? 'এই প্যানেলের বিষয়: ' + p.subs.map(function (x) { return x.t; }).join(', ') : '';
+  $('lMember').innerHTML = !p ? '<option value="">আগে প্যানেল বাছুন</option>' : p.members.length ? '<option value="">— নিজের নাম বাছুন —</option>' + p.members.map(function (m) { return '<option>' + esc(m) + '</option>'; }).join('') : '<option value="">এই প্যানেলে সদস্যের নাম দেওয়া হয়নি</option>';
 }
 $('lGo').onclick = function () {
+  if (!$('lPanel').value) { $('lErr').textContent = 'আগে আপনার প্যানেল বাছুন।'; return; }
+  if (!$('lMember').value) { $('lErr').textContent = 'তালিকা থেকে নিজের নাম বাছুন।'; return; }
   var b = this; b.disabled = true; $('lErr').textContent = '';
-  call('apiPanelStart', [en($('lCode').value), $('lPanel').value, $('lMember').value]).then(function (d) { D = d; ls('data', d); openList(); })
+  call('apiPanelStart', [en($('lCode').value), $('lPanel').value, $('lMember').value]).then(function (d) { D = d; TAB = 'today'; ls('data', d); openList(); })
     .catch(function (e) { $('lErr').textContent = e.message; }).then(function () { b.disabled = false; });
 };
-$('out').onclick = function () { if (confirm('বের হবেন?')) { ls('data', null); D = null; stopCam(); $('lStep1').classList.remove('hide'); $('lStep2').classList.add('hide'); show('vLogin'); } };
+function leave() { ls('data', null); D = null; stopCam(); $('lErr').textContent = ''; $('lStep1').classList.remove('hide'); $('lStep2').classList.add('hide'); show('vLogin'); }
+$('out').onclick = function () { if (confirm('বের হবেন?')) leave(); };
+// এই প্যানেলে আজকের কেউ না থাকলে স্পষ্ট জানানো — ভুল করে অন্য দিনের প্যানেলে থেকে গেলে যেন ধরা পড়ে
+function dayNote() {
+  var ds = {}, name = {}; D.list.forEach(function (x) { if (x[4]) ds[x[4]] = 1; }); ds = Object.keys(ds).sort();
+  (D.days || []).forEach(function (d) { name[d.date] = d.text; });
+  var bad = ds.length && ds.indexOf(D.today) === -1, past = bad && ds[ds.length - 1] < D.today;
+  $('dayNote').classList.toggle('hide', !bad);
+  if (!bad) return;
+  $('dayNote').innerHTML = '⚠️ এটা <b>' + esc(ds.map(function (d) { return name[d] || N(d); }).join(', ')) + '</b>-এর প্যানেল — ' + (past ? 'ওই দিনের ডেমো শেষ। শুধু বাকি থাকা নম্বর এখানে দিন।' : 'ডেমো এখনো হয়নি।') + '<button class="btn ghost" id="goToday">আজকের প্যানেলে যান</button>';
+  $('goToday').onclick = function () { leave(); if ($('lCode').value) $('lNext').click(); };
+}
 
 /* ---------- তালিকা ---------- */
 function openList() {
   show('vList');
   $('who').innerHTML = '<b>' + esc(D.member) + '</b> · ' + esc(D.panel);
   $('offNote').classList.toggle('hide', !!D.on);
+  dayNote();
   var hasToday = D.list.some(function (x) { return x[4] === D.today; });
   if (TAB === 'today' && !hasToday) TAB = 'all';
   $('tabs').innerHTML = [['today', 'আজ'], ['todo', 'বাকি'], ['all', 'সব']].map(function (t) { return '<button class="' + (TAB === t[0] ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
@@ -160,7 +200,7 @@ $('qRoll').onkeydown = function (e) { if (e.key === 'Enter') $('qGo').click(); }
 /* ---------- নম্বর দেওয়া ---------- */
 function openPerson(roll) {
   stopCam();
-  if (!D.list.some(function (x) { return x[1] === roll; })) return toast('রোল ' + N(roll) + ' এই প্যানেলের তালিকায় নেই');
+  if (!D.list.some(function (x) { return x[1] === roll; })) return toast('রোল ' + N(roll) + ' এই প্যানেলের তালিকায় নেই — আপনি আছেন: ' + D.panel);
   CUR = null; show('vScore');
   $('who2').textContent = D.member; $('pName').textContent = '…'; $('pInfo').textContent = ''; $('pPhoto').removeAttribute('src'); $('crits').innerHTML = ''; $('pErr').textContent = '';
   call('apiPanelPerson', [D.token, roll]).then(function (p) {
@@ -222,13 +262,16 @@ function tick() {
 function onText(txt) {
   var m = /\/q\/#([A-Za-z0-9]{6,})/.exec(txt);
   if (!m) return toast(/maps/i.test(txt) ? 'এটা ম্যাপের QR — ছবির নিচের QR ধরুন' : 'এটা প্রবেশপত্রের QR নয়');
-  sha16(m[1]).then(function (h) { var x = D.list.filter(function (y) { return y[0] === h; })[0]; if (!x) return toast('এই প্রার্থী এই প্যানেলের তালিকায় নেই'); if (navigator.vibrate) navigator.vibrate(60); openPerson(x[1]); });
+  sha16(m[1]).then(function (h) { var x = D.list.filter(function (y) { return y[0] === h; })[0]; if (!x) return toast('এই প্রার্থী এই প্যানেলের তালিকায় নেই — আপনি আছেন: ' + D.panel); if (navigator.vibrate) navigator.vibrate(60); openPerson(x[1]); });
 }
 
 // খোলার সময়: আগে ঢোকা থাকলে তালিকা নতুন করে আনা
 if (D && D.token) { openList(); call('apiPanelList', [D.token]).then(function (d) { D = d; ls('data', d); if (!$('vList').classList.contains('hide')) openList(); }, function () {}); }
 else show('vLogin');
-setInterval(function () { if (D && D.token && !$('vList').classList.contains('hide')) call('apiPanelPing', [D.token]).then(function (r) { D.on = r.on; $('offNote').classList.toggle('hide', !!r.on); }, function () {}); }, 30000);
+setInterval(function () { if (D && D.token && !$('vList').classList.contains('hide')) call('apiPanelPing', [D.token]).then(function (r) {
+  D.on = r.on; $('offNote').classList.toggle('hide', !!r.on);
+  if (r.today && r.today !== D.today) call('apiPanelList', [D.token]).then(function (d) { D = d; TAB = 'today'; ls('data', d); if (!$('vList').classList.contains('hide')) openList(); }, function () {});   // পাতা খোলা রেখেই দিন বদলালে
+}, function () {}); }, 30000);
 </script>
 </body>
 </html>
