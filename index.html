@@ -3729,7 +3729,7 @@ function trCsv(btn) {
 }
 
 /* ═════════════ প্যানেল — সেটআপ, প্যানেলের পাতা, কাগজের নম্বর তোলা, গড় ও মেধাক্রম ═════════════ */
-var PN = { adm: null, panels: null, crit: null, mode: 'room', board: null, off: null, dirty: false, sheetDay: '', sheetPer: true, slipLay: '2x4', slipPages: 5 };
+var PN = { adm: null, panels: null, crit: null, mode: 'room', board: null, off: null, dirty: false, sheetPer: true, slipLay: '2x4', slipPages: 5 };
 
 function page_panel() {
   return '<div class="ph"><h2>প্যানেলের নম্বর</h2><span class="sp"></span><button class="btn sm" onclick="pnLoad(this)">' + icon('renew') + 'হালনাগাদ</button></div><div id="pnBox"><div class="loading"><span class="spin"></span></div></div>' +
@@ -3774,7 +3774,7 @@ function pnDraw() {
   // ২) প্যানেল ও সদস্য
   var subs = a.subs, owner = {};
   PN.panels.forEach(function (p, i) { (p.subs || []).forEach(function (x) { owner[x] = i; }); });
-  h += '<div class="card"><h3>' + icon('users') + 'প্যানেল ও সদস্য<span class="sp"></span><button class="btn sm" onclick="pnListPrint()">' + icon('dl') + 'ছাপা / PDF</button><button class="btn sm" onclick="pnListCsv()">' + icon('dl') + 'এক্সেল</button></h3><div class="tabs">' +
+  h += '<div class="card"><h3>' + icon('users') + 'প্যানেল ও সদস্য</h3>' + pnListBar() + '<div class="tabs">' +
     [['room', 'কক্ষ ধরে আলাদা প্যানেল'], ['single', 'একটাই প্যানেল সবার জন্য']].map(function (m) { return '<button class="' + (PN.mode === m[0] ? 'on' : '') + '" onclick="PN.mode=\'' + m[0] + '\';PN.dirty=true;pnDraw()">' + m[1] + '</button>'; }).join('') + '</div>';
   var list = PN.mode === 'single' ? PN.panels.slice(0, 1) : PN.panels;
   var past = PN.mode === 'single' ? [] : list.filter(pnPast), up = pnDayKeys();
@@ -3787,7 +3787,7 @@ function pnDraw() {
       (PN.mode === 'single' ? '<div class="tiny">সব উত্তীর্ণ প্রার্থী এই প্যানেলে।</div>' : '<div class="tiny" style="margin:4px 0 6px">এই প্যানেলের শ্রেণি-বিষয়:</div>' + pnSubDays(p, up).map(function (k) { return '<div class="tiny" style="margin:8px 0 4px"><b>' + esc(k ? k.split('|').map(pnDayText).join(', ') : 'দিন ঠিক হয়নি') + '</b></div><div class="pnsubs">' + subs.filter(function (x) { return (x.dates || []).join('|') === k; }).map(function (x) {
         var mine = owner[x.id] === i, other = owner[x.id] !== undefined && !mine;
         return '<label class="chip' + (mine ? ' ok' : '') + '" style="cursor:pointer' + (other ? ';opacity:.45' : '') + '"><input type="checkbox" style="margin:0 4px 0 0"' + (mine ? ' checked' : '') + ' onchange="pnSub(' + i + ',\'' + x.id + '\',this.checked)">' + esc(x.cls + ' — ' + x.subject) + ' · ' + N(x.n) + (other ? ' (' + esc(PN.panels[owner[x.id]].name) + ')' : '') + '</label>';
-      }).join('') + '</div>'; }).join('') + '<div class="btns" style="margin-top:8px">' + (ds.length && up.length > 1 ? '<button class="btn sm ghost" onclick="PN.panels[' + i + ']._all=!PN.panels[' + i + ']._all;pnDraw()">' + (p._all ? 'শুধু এই দিনের বিষয়' : 'অন্য দিনের বিষয়ও দেখান') + '</button>' : '') + (isPast ? '<span class="tiny">এই প্যানেলের নম্বর গড় ও মেধাক্রমে লাগে, তাই বাদ দেওয়া যায় না।</span>' : PN.panels.length > 1 ? '<button class="btn sm ghost" onclick="PN.panels.splice(' + i + ',1);PN.dirty=true;pnDraw()">' + icon('trash') + 'প্যানেল বাদ</button>' : '') + '</div>') + '</div>';
+      }).join('') + '</div>'; }).join('') + '<div class="btns" style="margin-top:8px">' + (ds.length && up.length > 1 ? '<button class="btn sm ghost" onclick="PN.panels[' + i + ']._all=!PN.panels[' + i + ']._all;pnDraw()">' + (p._all ? 'শুধু এই দিনের বিষয়' : 'অন্য দিনের বিষয়ও দেখান') + '</button>' : '') + (isPast ? '<span class="tiny">এই প্যানেলের নম্বর গড় ও মেধাক্রমে লাগে, তাই বাদ দেওয়া যায় না।</span>' : PN.panels.length > 1 ? '<button class="btn sm ghost" onclick="PN.panels.splice(' + i + ',1);PF.l.pan=PF.s.pan=\'\';PN.dirty=true;pnDraw()">' + icon('trash') + 'প্যানেল বাদ</button>' : '') + '</div>') + '</div>';
   }).join('');
   // প্যানেল না পাওয়া বিষয় — দিন ধরে, সবচেয়ে কাছের দিন আগে
   var free = {}; subs.forEach(function (x) { if (owner[x.id] !== undefined) return; var k = (x.dates || [])[0] || ''; (free[k] = free[k] || []).push(x); });
@@ -4010,34 +4010,69 @@ function pnHead(h2) { var a = PN.adm || {}, b = PN.board || {}; return '<div cla
 function pnFoot() { return '<div class="ft"><span>তৈরি: ' + dtx(Date.now()) + '</span><span>' + esc((PN.board && PN.board.orgNames) || '') + '</span></div>'; }
 function pnSubOf(id) { return (PN.adm.subs || []).filter(function (x) { return x.id === id; })[0]; }
 function pnPanelsNow() {   // এখনকার (সেভ না করা হলেও) প্যানেল-সাজানো
-  if (PN.mode === 'single') return [{ name: PN.panels[0].name, members: PN.panels[0].members || [], subs: (PN.adm.subs || []).map(function (x) { return x.id; }) }];
-  return PN.panels.map(function (p) { return { name: p.name, members: p.members || [], subs: (p.subs || []).slice().sort(function (a, b) { return a < b ? -1 : 1; }) }; });
+  if (PN.mode === 'single') return [{ i: 0, name: PN.panels[0].name, members: PN.panels[0].members || [], subs: (PN.adm.subs || []).map(function (x) { return x.id; }) }];
+  return PN.panels.map(function (p, i) { return { i: i, name: p.name, members: p.members || [], subs: (p.subs || []).slice().sort(function (a, b) { return a < b ? -1 : 1; }) }; });
 }
 function pnDaysOfSub(id) {
   var b = PN.board, g = b && b.groups.filter(function (x) { return x.id === id; })[0], d = {};
   if (g) g.people.forEach(function (p) { if (p.day) d[p.day] = 1; });
   return Object.keys(d).sort().map(function (k) { return b.days[k] || k; }).join(', ');
 }
+/* ছাপার ছাঁকনি: PF.l = প্যানেল-সদস্যের তালিকা, PF.s = নম্বরের কাগজ। দিন (তারিখ), প্যানেল (ক্রম), শ্রেণি-বিষয় */
+var PF = { l: { day: null, pan: '', sub: '' }, s: { day: null, pan: '', sub: '' } };
+function pnfDays() { var o = {}; (PN.adm.subs || []).forEach(function (x) { (x.dates || []).forEach(function (d) { o[d] = 1; }); }); return Object.keys(o).sort(); }
+function pnfGet(k) {   // শুরুতে আজকের (না থাকলে সামনের) দিন বাছা
+  var f = PF[k];
+  if (f.day === null) f.day = pnfDays().filter(function (d) { return d >= (PN.adm.today || ''); })[0] || '';
+  return f;
+}
+function pnfList(k, skip) {   // বাছাই অনুযায়ী প্যানেল, প্রতিটায় শুধু সেই দিনের/বিষয়ের শ্রেণি-বিষয়
+  var f = Object.assign({}, pnfGet(k)); if (skip) f[skip] = '';
+  return pnPanelsNow().filter(function (p) { return f.pan === '' || String(p.i) === f.pan; }).map(function (p) {
+    return Object.assign({}, p, { subs: p.subs.filter(function (id) { var x = pnSubOf(id); return x && (!f.day || (x.dates || []).indexOf(f.day) !== -1) && (!f.sub || id === f.sub); }) });
+  }).filter(function (p) { return p.subs.length || (!f.day && !f.sub); });
+}
+function pnfSet(k, key, v) {
+  var f = pnfGet(k); f[key] = v;
+  if (key !== 'sub' && f.sub && !pnfList(k).length) f.sub = '';
+  if (key === 'day' && f.pan !== '' && !pnfList(k).length) f.pan = '';
+  pnDraw();
+}
+function pnfHtml(k) {
+  var f = pnfGet(k), a = PN.adm, opt = function (v, cur, x) { return '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(x) + '</option>'; };
+  var sel = function (key, lbl, inner) { return '<div class="fld"><label>' + lbl + '</label><select class="sel" onchange="pnfSet(\'' + k + '\',\'' + key + '\',this.value)">' + inner + '</select></div>'; };
+  var subs = []; pnfList(k, 'sub').forEach(function (p) { p.subs.forEach(function (id) { if (subs.indexOf(id) === -1) subs.push(id); }); });
+  return '<div class="grid g3">' +
+    sel('day', 'দিন', opt('', f.day, 'সব দিন') + pnfDays().map(function (d) { return opt(d, f.day, pnDayText(d) + (d === a.today ? ' · আজ' : '')); }).join('')) +
+    (PN.mode === 'single' ? '' : sel('pan', 'প্যানেল', opt('', f.pan, 'সব প্যানেল') + pnfList(k, 'pan').map(function (p) { return opt(p.i, f.pan, p.name); }).join(''))) +
+    sel('sub', 'শ্রেণি-বিষয়', opt('', f.sub, 'সব শ্রেণি-বিষয়') + subs.map(function (id) { var x = pnSubOf(id); return opt(id, f.sub, x.cls + ' — ' + x.subject); }).join('')) + '</div>';
+}
+function pnListBar() {
+  var n = pnfList('l').length;
+  return '<div class="pnp" style="background:transparent"><div class="tiny" style="margin-bottom:6px"><b>ছাপা ও এক্সেলে কোনগুলো আসবে</b></div>' + pnfHtml('l') +
+    '<div class="btns" style="margin-top:8px;align-items:center"><button class="btn sm pri" onclick="pnListPrint()">' + icon('dl') + 'ছাপা / PDF</button><button class="btn sm" onclick="pnListCsv()">' + icon('dl') + 'এক্সেল</button><span class="tiny">' + (n ? N(n) + 'টি প্যানেল আসবে' : 'এই বাছাইয়ে কোনো প্যানেল নেই') + '</span></div></div>';
+}
 function pnListPrint() {
-  var P = pnPanelsNow();
-  var body = '<div class="pg">' + pnHead('প্রশিক্ষণ ও ডেমো ক্লাস — প্যানেল ও সদস্য') + P.map(function (p) {
+  var P = pnfList('l'), fl = pnfGet('l'); if (!P.length) return toast('এই বাছাইয়ে কোনো প্যানেল নেই');
+  var body = '<div class="pg">' + pnHead('প্রশিক্ষণ ও ডেমো ক্লাস — প্যানেল ও সদস্য' + (fl.day ? ' · ' + esc(pnDayText(fl.day)) : '')) + P.map(function (p) {
     var subs = p.subs.map(pnSubOf).filter(Boolean), n = subs.reduce(function (s, x) { return s + x.n; }, 0);
-    return '<h3 style="margin:5mm 0 2mm;color:#13265a">' + esc(p.name) + ' <span style="font-weight:400;font-size:10pt;color:#55607a">· ' + N(subs.length) + 'টি শ্রেণি-বিষয় · ' + N(n) + ' জন প্রার্থী</span></h3>' +
+    return '<div style="page-break-inside:avoid"><h3 style="margin:5mm 0 2mm;color:#13265a">' + esc(p.name) + ' <span style="font-weight:400;font-size:10pt;color:#55607a">· ' + N(subs.length) + 'টি শ্রেণি-বিষয় · ' + N(n) + ' জন প্রার্থী</span></h3>' +
       '<div class="meta"><span><b>সদস্য:</b> ' + (p.members.length ? p.members.map(function (m, i) { return N(i + 1) + '. ' + esc(m); }).join(' &nbsp; ') : '—') + '</span></div>' +
       '<table><thead><tr><th style="width:10mm">ক্র.</th><th>শ্রেণি — বিষয়</th><th style="width:24mm">প্রার্থী</th><th style="width:50mm">প্রশিক্ষণের দিন</th></tr></thead>' +
-      subs.map(function (x, i) { return '<tr><td>' + N(i + 1) + '</td><td>' + esc(x.cls + ' — ' + x.subject) + '</td><td>' + N(x.n) + ' জন</td><td>' + esc(N(pnDaysOfSub(x.id))) + '</td></tr>'; }).join('') + '</table>';
+      subs.map(function (x, i) { return '<tr><td>' + N(i + 1) + '</td><td>' + esc(x.cls + ' — ' + x.subject) + '</td><td>' + N(x.n) + ' জন</td><td>' + esc(N(pnDaysOfSub(x.id))) + '</td></tr>'; }).join('') + '</table></div>';
   }).join('') + pnFoot() + '</div>';
   pnWin('প্যানেল ও সদস্য', body);
 }
 function pnListCsv() {
-  var rows = [['প্যানেল', 'সদস্য', 'শ্রেণি', 'বিষয়', 'প্রার্থী', 'প্রশিক্ষণের দিন']];
-  pnPanelsNow().forEach(function (p) {
+  var rows = [['প্যানেল', 'সদস্য', 'শ্রেণি', 'বিষয়', 'প্রার্থী', 'প্রশিক্ষণের দিন']], P = pnfList('l'), fl = pnfGet('l');
+  if (!P.length) return toast('এই বাছাইয়ে কোনো প্যানেল নেই');
+  P.forEach(function (p) {
     var subs = p.subs.map(pnSubOf).filter(Boolean);
     if (!subs.length) rows.push([p.name, p.members.join(', '), '', '', '', '']);
     subs.forEach(function (x) { rows.push([p.name, p.members.join(', '), x.cls, x.subject, x.n, pnDaysOfSub(x.id)]); });
   });
   var csv = rows.map(function (r) { return r.map(function (v) { return csvCell(v); }).join(','); }).join('\r\n');
-  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })); a.download = 'panel-sodosso.csv'; a.click();
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })); a.download = 'panel-sodosso' + (fl.day ? '_' + fl.day : '') + '.csv'; a.click();
 }
 function pnCritPrint() {
   var tot = PN.crit.reduce(function (s, c) { return s + (+c.max || 0); }, 0);
@@ -4049,10 +4084,8 @@ function pnCritPrint() {
   pnWin('মানদণ্ড', body);
 }
 function pnSheetHtml() {
-  var b = PN.board, days = b ? Object.keys(b.days).sort() : [];
   return '<div class="pnsheet"><b>📝 প্যানেলের নম্বরের কাগজ</b><div class="tiny" style="margin:2px 0 8px">প্রতিটা প্যানেলের প্রতিটা শ্রেণি-বিষয়ের প্রার্থী-তালিকা, প্রতিটা মানদণ্ডের খালি ঘরসহ — সদস্যরা কাগজে নম্বর লিখবেন, পরে "কাগজের নম্বর তোলা" থেকে অ্যাপে উঠবে।</div>' +
-    '<div class="btns" style="align-items:center"><select class="in" style="width:auto" onchange="PN.sheetDay=this.value"><option value="">সব দিন</option>' +
-    days.map(function (d) { return '<option value="' + d + '"' + (PN.sheetDay === d ? ' selected' : '') + '>' + esc(N(b.days[d])) + '</option>'; }).join('') + '</select>' +
+    pnfHtml('s') + '<div class="btns" style="align-items:center;margin-top:8px">' +
     '<label class="tiny" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox"' + (PN.sheetPer ? ' checked' : '') + ' onchange="PN.sheetPer=this.checked"> প্রতি সদস্যের আলাদা কপি (নাম ছাপা)</label>' +
     '<button class="btn sm pri" onclick="pnSheetPrint(this)">' + icon('dl') + 'ছাপা / PDF</button></div>' +
     '<div style="margin-top:14px"><b>✂️ হাতে লেখার খালি স্লিপ</b><div class="tiny" style="margin:2px 0 8px">এক পাতায় কয়েকটা কেটে আলাদা করার স্লিপ — প্যানেল-সদস্য নিজে প্রার্থীর নাম, রোল, শ্রেণি, বিষয়, তারিখ লিখে প্রতিটা মানদণ্ডে নম্বর দেবেন। QR স্ক্যান না চললে বা বাড়তি প্রার্থীর জন্য।</div>' +
@@ -4062,8 +4095,9 @@ function pnSheetHtml() {
 }
 function pnSheetPrint(btn) {
   if (!PN.board) { busy(btn, callServer('apiPanelBoard')).then(function (b) { PN.board = b; pnBoardDraw(); pnSheetPrint(); }); return; }
-  var b = PN.board, day = PN.sheetDay, crit = PN.crit, tot = crit.reduce(function (s, c) { return s + (+c.max || 0); }, 0), pages = [];
-  pnPanelsNow().forEach(function (p) {
+  var b = PN.board, fs = pnfGet('s'), ymd = fs.day, crit = PN.crit, tot = crit.reduce(function (s, c) { return s + (+c.max || 0); }, 0), pages = [];
+  var day = ymd ? Object.keys(b.days).filter(function (k) { return N(pnDayText(ymd)).indexOf(N(b.days[k])) === 0; })[0] || '-' : '';   // তারিখ → দিনের আইডি
+  pnfList('s').forEach(function (p) {
     p.subs.forEach(function (id) {
       var g = b.groups.filter(function (x) { return x.id === id; })[0]; if (!g) return;
       var L = g.people.filter(function (x) { return !day || x.day === day; }).slice().sort(function (x, y) { return String(x.roll) < String(y.roll) ? -1 : 1; });
@@ -4081,7 +4115,7 @@ function pnSheetPrint(btn) {
       });
     });
   });
-  if (!pages.length) return toast(day ? 'এই দিনে কোনো প্যানেলের প্রার্থী নেই' : 'কোনো প্যানেলে শ্রেণি-বিষয় দেওয়া নেই', 5000);
+  if (!pages.length) return toast(day || fs.pan !== '' || fs.sub ? 'এই বাছাইয়ে কোনো প্রার্থী নেই' : 'কোনো প্যানেলে শ্রেণি-বিষয় দেওয়া নেই', 5000);
   if (PN.dirty) toast('প্যানেলের বদল এখনো সেভ হয়নি — কাগজে এখনকার সাজানোই এসেছে', 5000);
   pnWin('প্যানেলের নম্বরপত্র', pages.join(''), true);
 }
